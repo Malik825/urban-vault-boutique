@@ -25,14 +25,14 @@ export const getPublicCategories = createServerFn({ method: "GET" }).handler(
       if (!error && data) {
         const text = await data.text();
         const parsed = JSON.parse(text);
-        if (Array.isArray(parsed) && parsed.length > 0) {
+        if (Array.isArray(parsed)) {
           cachedCategories = parsed;
           categoriesCacheTimestamp = Date.now();
           return parsed;
         }
       }
     } catch (err: any) {
-      console.warn("[getPublicCategories] Falling back to default categories:", err?.message || err);
+      console.warn("[getPublicCategories] Failed to load categories:", err?.message || err);
     }
 
     return CATEGORIES_TAXONOMY;
@@ -50,12 +50,12 @@ export const adminGetCategories = createServerFn({ method: "GET" }).handler(
       if (!error && data) {
         const text = await data.text();
         const parsed = JSON.parse(text);
-        if (Array.isArray(parsed) && parsed.length > 0) {
+        if (Array.isArray(parsed)) {
           return parsed;
         }
       }
     } catch (err: any) {
-      console.warn("[adminGetCategories] Falling back to defaults:", err?.message || err);
+      console.warn("[adminGetCategories] Failed to load categories:", err?.message || err);
     }
 
     return CATEGORIES_TAXONOMY;
