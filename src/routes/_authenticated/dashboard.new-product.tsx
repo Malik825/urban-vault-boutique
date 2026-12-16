@@ -962,25 +962,14 @@ export function AddProduct() {
                       <span className="h-1.5 w-1.5 rounded-full bg-primary" />
                       <span>{Number(formData.stock) > 0 ? "In stock" : "Out of stock"}</span>
                     </div>
-
-                    <div className="mt-2.5 w-full rounded-xl bg-primary text-primary-foreground text-xs font-semibold py-2 text-center">
-                      Add to cart
-                    </div>
                   </div>
                 </div>
 
                 <div className="text-center">
                   <p className="font-display text-lg font-bold">Ready to Publish</p>
                   <p className="text-xs text-muted-foreground mt-1 max-w-sm mx-auto">
-                    This product will be saved directly into your live Supabase database and immediately visible on the storefront.
+                    Review your preview above, then click Publish Product below to make it live on the storefront.
                   </p>
-                  <Button
-                    type="button"
-                    onClick={handlePublish}
-                    className="mt-4 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground font-semibold px-8 py-2.5"
-                  >
-                    Publish to Boutique Storefront
-                  </Button>
                 </div>
               </div>
             )}

@@ -23,6 +23,7 @@ import { Route as ProductsRouteImport } from './routes/products'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as WishlistRouteImport } from './routes/wishlist'
 import { Route as AuthenticatedAccountRouteImport } from './routes/_authenticated/account'
+import { Route as PSkuRouteImport } from './routes/p.$sku'
 import { Route as ProductSlugRouteImport } from './routes/product.$slug'
 import { Route as AuthenticatedDashboardIndexRouteImport } from './routes/_authenticated/dashboard.index'
 import { Route as AuthenticatedDashboardAnalyticsRouteImport } from './routes/_authenticated/dashboard.analytics'
@@ -104,6 +105,11 @@ const AuthenticatedAccountRoute = AuthenticatedAccountRouteImport.update({
   path: '/account',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const PSkuRoute = PSkuRouteImport.update({
+  id: '/p/$sku',
+  path: '/p/$sku',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ProductSlugRoute = ProductSlugRouteImport.update({
   id: '/product/$slug',
   path: '/product/$slug',
@@ -184,6 +190,7 @@ export interface FileRoutesByFullPath {
   '/terms': typeof TermsRoute
   '/wishlist': typeof WishlistRoute
   '/account': typeof AuthenticatedAccountRoute
+  '/p/$sku': typeof PSkuRoute
   '/product/$slug': typeof ProductSlugRoute
   '/dashboard/analytics': typeof AuthenticatedDashboardAnalyticsRoute
   '/dashboard/customers': typeof AuthenticatedDashboardCustomersRoute
@@ -210,6 +217,7 @@ export interface FileRoutesByTo {
   '/terms': typeof TermsRoute
   '/wishlist': typeof WishlistRoute
   '/account': typeof AuthenticatedAccountRoute
+  '/p/$sku': typeof PSkuRoute
   '/product/$slug': typeof ProductSlugRoute
   '/dashboard/analytics': typeof AuthenticatedDashboardAnalyticsRoute
   '/dashboard/customers': typeof AuthenticatedDashboardCustomersRoute
@@ -238,6 +246,7 @@ export interface FileRoutesById {
   '/terms': typeof TermsRoute
   '/wishlist': typeof WishlistRoute
   '/_authenticated/account': typeof AuthenticatedAccountRoute
+  '/p/$sku': typeof PSkuRoute
   '/product/$slug': typeof ProductSlugRoute
   '/_authenticated/dashboard/analytics': typeof AuthenticatedDashboardAnalyticsRoute
   '/_authenticated/dashboard/customers': typeof AuthenticatedDashboardCustomersRoute
@@ -266,6 +275,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/wishlist'
     | '/account'
+    | '/p/$sku'
     | '/product/$slug'
     | '/dashboard/analytics'
     | '/dashboard/customers'
@@ -292,6 +302,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/wishlist'
     | '/account'
+    | '/p/$sku'
     | '/product/$slug'
     | '/dashboard/analytics'
     | '/dashboard/customers'
@@ -319,6 +330,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/wishlist'
     | '/_authenticated/account'
+    | '/p/$sku'
     | '/product/$slug'
     | '/_authenticated/dashboard/analytics'
     | '/_authenticated/dashboard/customers'
@@ -346,6 +358,7 @@ export interface RootRouteChildren {
   ProductsRoute: typeof ProductsRoute
   TermsRoute: typeof TermsRoute
   WishlistRoute: typeof WishlistRoute
+  PSkuRoute: typeof PSkuRoute
   ProductSlugRoute: typeof ProductSlugRoute
 }
 
@@ -448,6 +461,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/account'
       preLoaderRoute: typeof AuthenticatedAccountRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/p/$sku': {
+      id: '/p/$sku'
+      path: '/p/$sku'
+      fullPath: '/p/$sku'
+      preLoaderRoute: typeof PSkuRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/product/$slug': {
       id: '/product/$slug'
@@ -575,6 +595,7 @@ const rootRouteChildren: RootRouteChildren = {
   ProductsRoute: ProductsRoute,
   TermsRoute: TermsRoute,
   WishlistRoute: WishlistRoute,
+  PSkuRoute: PSkuRoute,
   ProductSlugRoute: ProductSlugRoute,
 }
 export const routeTree = rootRouteImport

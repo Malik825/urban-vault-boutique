@@ -87,11 +87,10 @@ interface OrderConfirmationData {
   createdAt: string;
 }
 
-const PROMO_CODES: Record<string, { discountPercent?: number; freeShipping?: boolean; label: string }> = {
+const PROMO_CODES: Record<string, { discountPercent?: number; label: string }> = {
   VAULTVIP10: { discountPercent: 10, label: "VIP Club 10% Welcome Discount" },
   WELCOME10: { discountPercent: 10, label: "10% off welcome discount" },
   GHANA10: { discountPercent: 10, label: "10% African retail promo" },
-  FREESHIP: { freeShipping: true, label: "Free shipping across Ghana" },
 };
 
 function CheckoutPage() {
@@ -131,21 +130,12 @@ function CheckoutPage() {
   const [promoInput, setPromoInput] = useState("");
   const [appliedPromo, setAppliedPromo] = useState<string | null>(null);
 
-  // Shipping Calculation (Configured at Admin Settings Level)
-  const storeSettings = useStoreSettings();
-  const localFee = parseFloat(storeSettings.deliveryLocal) || 35;
-  const nationalFee = parseFloat(storeSettings.deliveryNational) || 60;
-  const freeThreshold = parseFloat(storeSettings.freeDeliveryThreshold) || 500;
-
-  const isLocalRegion = region.toLowerCase().includes("central") || region.toLowerCase().includes("assin");
-  const baseShipping = deliveryMethod === "pickup" ? 0 : (isLocalRegion ? localFee : nationalFee);
-  const isThresholdFreeShipping = deliveryMethod === "delivery" && freeThreshold > 0 && subtotal >= freeThreshold;
-  const isFreeShipping = appliedPromo === "FREESHIP" || isThresholdFreeShipping;
-  const shipping = isFreeShipping ? 0 : baseShipping;
+  // Delivery fee is confirmed on dispatch (no preset delivery fee charged at checkout)
+  const shipping = 0;
 
   const discountPercent = appliedPromo && PROMO_CODES[appliedPromo]?.discountPercent ? PROMO_CODES[appliedPromo].discountPercent! : 0;
   const discountAmount = Math.round((subtotal * discountPercent) / 100);
-  const total = Math.max(0, subtotal - discountAmount + shipping);
+  const total = Math.max(0, subtotal - discountAmount);
 
   const handleApplyPromo = (e: React.FormEvent) => {
     e.preventDefault();
@@ -156,7 +146,7 @@ function CheckoutPage() {
       setAppliedPromo(code);
       toast.success(`Coupon applied: ${PROMO_CODES[code].label}`);
     } else {
-      toast.error("Invalid promo code. Try WELCOME10 or FREESHIP");
+      toast.error("Invalid promo code. Try WELCOME10 or GHANA10");
     }
   };
 
@@ -660,15 +650,11 @@ function CheckoutPage() {
                         <SelectValue placeholder="Select region" />
                       </SelectTrigger>
                       <SelectContent>
-                        {GHANA_REGIONS.map((r) => {
-                          const isLocal = r.name.toLowerCase().includes("central") || r.name.toLowerCase().includes("assin");
-                          const fee = isLocal ? localFee : nationalFee;
-                          return (
-                            <SelectItem key={r.name} value={r.name}>
-                              {r.name} ({formatPrice(fee)})
-                            </SelectItem>
-                          );
-                        })}
+                        {GHANA_REGIONS.map((r) => (
+                          <SelectItem key={r.name} value={r.name}>
+                            {r.name} — {r.eta}
+                          </SelectItem>
+                        ))}
                       </SelectContent>
                     </Select>
                   </div>
@@ -931,7 +917,7 @@ function CheckoutPage() {
               </form>
             )}
             <p className="mt-2 text-[11px] text-muted-foreground">
-              Available promo codes: <code className="font-semibold text-foreground">WELCOME10</code> or <code className="font-semibold text-foreground">FREESHIP</code>
+              Available promo codes: <code className="font-semibold text-foreground">WELCOME10</code> or <code className="font-semibold text-foreground">GHANA10</code>
             </p>
           </div>
 
@@ -952,12 +938,8 @@ function CheckoutPage() {
               <span>
                 {deliveryMethod === "pickup" ? "In-Store Pickup" : `Delivery (${region})`}
               </span>
-              <span className={`font-medium ${isFreeShipping || shipping === 0 ? "text-emerald-600 dark:text-emerald-400 font-semibold" : "text-foreground"}`}>
-                {shipping > 0
-                  ? formatPrice(shipping)
-                  : isFreeShipping
-                  ? "FREE (Free Delivery Promo)"
-                  : "Free"}
+              <span className={`font-medium ${deliveryMethod === "pickup" ? "text-emerald-600 dark:text-emerald-400 font-semibold" : "text-foreground"}`}>
+                {deliveryMethod === "pickup" ? "Free" : "Confirmed on dispatch"}
               </span>
             </div>
           </div>

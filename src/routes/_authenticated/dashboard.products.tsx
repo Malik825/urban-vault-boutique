@@ -5,6 +5,7 @@ import {
   MoreHorizontal,
   Pencil,
   Plus,
+  QrCode,
   Trash2,
   FileEdit,
   ChevronLeft,
@@ -77,6 +78,7 @@ import {
 } from "@/components/ui/table";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
+import { ProductTagDialog } from "@/components/dashboard/product-tag-dialog";
 import { formatPrice } from "@/lib/store-data";
 import {
   adminListProducts,
@@ -157,12 +159,14 @@ function SortableProductRow({
   selected,
   onToggle,
   onQuickEdit,
+  onShowTag,
   onDelete,
 }: {
   p: AdminProduct;
   selected: boolean;
   onToggle: (checked: boolean) => void;
   onQuickEdit: () => void;
+  onShowTag: () => void;
   onDelete: () => void;
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
@@ -255,16 +259,29 @@ function SortableProductRow({
       </TableCell>
 
       <TableCell>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon-sm" aria-label={`Actions for ${p.name}`}>
-              <MoreHorizontal className="h-4 w-4" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem onClick={onQuickEdit}>
-              <Pencil className="h-4 w-4" /> Quick edit
-            </DropdownMenuItem>
+        <div className="flex items-center justify-end gap-1">
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            title="QR & Barcode Tag"
+            aria-label={`QR and barcode tag for ${p.name}`}
+            onClick={onShowTag}
+          >
+            <QrCode className="h-4 w-4 text-primary" />
+          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="icon-sm" aria-label={`Actions for ${p.name}`}>
+                <MoreHorizontal className="h-4 w-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onClick={onShowTag}>
+                <QrCode className="h-4 w-4" /> QR / Barcode tag
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={onQuickEdit}>
+                <Pencil className="h-4 w-4" /> Quick edit
+              </DropdownMenuItem>
             <DropdownMenuItem asChild>
               <Link to="/dashboard/product/$id/edit" params={{ id: p.dbId || p.id }}>
                 <FileEdit className="h-4 w-4" /> Edit full listing
@@ -284,6 +301,7 @@ function SortableProductRow({
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
+        </div>
       </TableCell>
     </TableRow>
   );
@@ -663,6 +681,7 @@ function ProductsAdmin() {
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
   const [editing, setEditing] = useState<AdminProduct | null>(null);
+  const [tagTargets, setTagTargets] = useState<AdminProduct[]>([]);
   const [editPrice, setEditPrice] = useState("");
   const [editStock, setEditStock] = useState("");
   const [editStatus, setEditStatus] = useState("");
@@ -830,6 +849,17 @@ function ProductsAdmin() {
                 <Button
                   size="sm"
                   variant="outline"
+                  className="h-8 gap-1 text-xs"
+                  onClick={() => {
+                    const chosen = products.filter((p) => selected.includes(p.id));
+                    setTagTargets(chosen);
+                  }}
+                >
+                  <QrCode className="h-3.5 w-3.5" /> Print tags
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
                   className="h-8 text-xs"
                   onClick={() => toast.success(`${selected.length} listings published`)}
                 >
@@ -911,6 +941,7 @@ function ProductsAdmin() {
                           )
                         }
                         onQuickEdit={() => openQuickEdit(p)}
+                        onShowTag={() => setTagTargets([p])}
                         onDelete={() => handleDelete(p)}
                       />
                     ))
@@ -1083,6 +1114,11 @@ function ProductsAdmin() {
               .catch(() => {});
           }
         }}
+      />
+      <ProductTagDialog
+        open={tagTargets.length > 0}
+        onOpenChange={(o) => !o && setTagTargets([])}
+        products={tagTargets}
       />
     </DashboardShell>
   );

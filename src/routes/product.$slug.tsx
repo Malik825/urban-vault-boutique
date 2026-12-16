@@ -33,6 +33,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { ProductCard } from "@/components/storefront/product-card";
+import { ProductCodesCard } from "@/components/storefront/product-codes-card";
 import { SiteFooter } from "@/components/storefront/site-footer";
 import { SiteHeader } from "@/components/storefront/site-header";
 import { Reveal } from "@/components/reveal";
@@ -352,31 +353,13 @@ function ProductDetail() {
                     <RotateCcw className="h-4 w-4 shrink-0 text-primary" /> Hassle-free size exchange
                   </p>
                 </div>
-
-                {/* Ghana Delivery & Payment Information Preview */}
-                <div className="mt-4 rounded-xl border border-border/70 bg-surface-muted/60 p-3.5 text-xs space-y-2.5">
-                  <div>
-                    <p className="font-bold text-foreground flex items-center gap-1.5">
-                      <Truck className="h-3.5 w-3.5 text-primary" /> Ghana Delivery Information
-                    </p>
-                    <p className="text-muted-foreground mt-0.5 leading-relaxed">
-                      • Central (Assin Fosu): Same-day delivery (GH₵ 20) &amp; Free Showroom Pickup<br/>
-                      • Central (Cape Coast / Winneba) &amp; Ashanti: Next-day (GH₵ 35–40)<br/>
-                      • Ashanti, Cape Coast &amp; Nationwide: 24–48 hours tracked courier<br/>
-                      • Store Pickup: Free collection at {STORE.pickupLocation}
-                    </p>
-                  </div>
-
-                  <div className="pt-2 border-t border-border/60">
-                    <p className="font-bold text-foreground flex items-center gap-1.5">
-                      <CreditCard className="h-3.5 w-3.5 text-amber-500" /> Payment Methods Supported
-                    </p>
-                    <p className="text-muted-foreground mt-0.5 leading-relaxed">
-                      Cash on Delivery (Assin Fosu), Paystack debit/credit cards, MTN MoMo, Telecel Cash, or direct WhatsApp ordering ({STORE.whatsapp}).
-                    </p>
-                  </div>
-                </div>
               </div>
+
+              <ProductCodesCard
+                sku={product.sku || product.id}
+                name={product.name}
+                price={product.price}
+              />
 
               <dl className="mt-6 grid grid-cols-2 gap-3">
                 {(Object.entries(product.specs) as [string, string][])

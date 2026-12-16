@@ -76,17 +76,17 @@ export type Product = {
 };
 
 export const GHANA_REGIONS = [
-  { name: "Central (Within Assin Fosu)", deliveryFee: 20, eta: "Same-day (1–3 hours) · Free Showroom Pickup" },
-  { name: "Central (Cape Coast / Mankessim / Winneba)", deliveryFee: 35, eta: "Same-day / 24 hours" },
-  { name: "Ashanti (Kumasi / Obuasi)", deliveryFee: 40, eta: "Next-day / 24 hours" },
-  { name: "Greater Accra (Accra / Tema / Kasoa)", deliveryFee: 45, eta: "24–48 hours" },
-  { name: "Western (Takoradi / Tarkwa)", deliveryFee: 45, eta: "24–48 hours" },
-  { name: "Eastern (Koforidua / Nsawam)", deliveryFee: 50, eta: "24–48 hours" },
-  { name: "Volta (Ho / Aflao)", deliveryFee: 55, eta: "24–48 hours" },
-  { name: "Bono (Sunyani / Techiman)", deliveryFee: 60, eta: "2–3 days" },
-  { name: "Northern (Tamale)", deliveryFee: 70, eta: "2–3 days via VIP / Courier" },
-  { name: "Upper East (Bolgatanga)", deliveryFee: 75, eta: "2–3 days" },
-  { name: "Upper West (Wa)", deliveryFee: 75, eta: "2–3 days" },
+  { name: "Central (Within Assin Fosu)", eta: "Same-day (1–3 hours) · Free Showroom Pickup" },
+  { name: "Central (Cape Coast / Mankessim / Winneba)", eta: "Same-day / 24 hours" },
+  { name: "Ashanti (Kumasi / Obuasi)", eta: "Next-day / 24 hours" },
+  { name: "Greater Accra (Accra / Tema / Kasoa)", eta: "24–48 hours" },
+  { name: "Western (Takoradi / Tarkwa)", eta: "24–48 hours" },
+  { name: "Eastern (Koforidua / Nsawam)", eta: "24–48 hours" },
+  { name: "Volta (Ho / Aflao)", eta: "24–48 hours" },
+  { name: "Bono (Sunyani / Techiman)", eta: "2–3 days" },
+  { name: "Northern (Tamale)", eta: "2–3 days via VIP / Courier" },
+  { name: "Upper East (Bolgatanga)", eta: "2–3 days" },
+  { name: "Upper West (Wa)", eta: "2–3 days" },
 ];
 
 

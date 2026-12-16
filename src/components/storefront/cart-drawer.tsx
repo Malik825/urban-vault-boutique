@@ -178,15 +178,13 @@ export function CartDrawer({
                 <span className="font-semibold text-foreground">{formatPrice(subtotal)}</span>
               </div>
               <div className="flex justify-between text-muted-foreground text-xs">
-                <span>Estimated Delivery</span>
-                <span className={isFreeDelivery ? "font-semibold text-emerald-600 dark:text-emerald-400" : ""}>
-                  {isFreeDelivery ? "FREE (Assin Fosu)" : "From GH₵ 35 (Assin Fosu) · Free Pickup"}
-                </span>
+                <span>Delivery</span>
+                <span>Confirmed on dispatch · Free Pickup</span>
               </div>
               <div className="flex justify-between text-base font-bold text-foreground pt-1 border-t border-border/60">
-                <span>Estimated Total</span>
+                <span>Total</span>
                 <span className="text-primary font-display">
-                  {formatPrice(isFreeDelivery ? subtotal : subtotal + 35)}
+                  {formatPrice(subtotal)}
                 </span>
               </div>
             </div>

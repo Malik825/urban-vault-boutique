@@ -12,6 +12,7 @@ import {
   PanelLeftOpen,
   Plus,
   Receipt,
+  ScanLine,
   Search,
   Settings,
   Store,
@@ -25,6 +26,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { ThemeToggle } from "@/components/storefront/theme-toggle";
+import { ScanLookupDialog } from "@/components/dashboard/scan-lookup-dialog";
 import {
   CommandDialog,
   CommandEmpty,
@@ -100,6 +102,7 @@ export function DashboardShell({
   children: React.ReactNode;
 }) {
   const [cmdOpen, setCmdOpen] = useState(false);
+  const [scanOpen, setScanOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(() => {
     if (typeof window !== "undefined") {
       const saved = localStorage.getItem("gh-sidebar");
@@ -162,20 +165,24 @@ export function DashboardShell({
         className={`fixed inset-y-0 left-0 z-40 hidden flex-col border-r border-sidebar-border bg-sidebar transition-[width] duration-300 ease-in-out lg:flex ${sidebarW}`}
       >
         {/* Logo row */}
-        <div className="flex h-16 shrink-0 items-center gap-2.5 overflow-hidden px-4">
-          <Link to="/" aria-label="Home" className="flex items-center gap-2.5">
+        <div className="flex h-16 shrink-0 items-center overflow-hidden px-4">
+          <Link
+            to="/"
+            aria-label="Home"
+            className="flex min-w-0 items-center gap-2.5 rounded-lg outline-none transition-opacity hover:opacity-80"
+          >
             <img
               src="/urban-vault-logo.jpg"
               alt={STORE.name}
               className="h-9 w-9 shrink-0 rounded-full object-cover shadow-glow"
             />
+            {sidebarOpen && (
+              <div className="min-w-0 animate-fade-up">
+                <p className="truncate font-display text-sm font-extrabold">{STORE.name}</p>
+                <p className="truncate text-[11px] text-muted-foreground">Assin Fosu</p>
+              </div>
+            )}
           </Link>
-          {sidebarOpen && (
-            <div className="min-w-0 animate-fade-up">
-              <p className="truncate font-display text-sm font-extrabold">{STORE.name}</p>
-              <p className="truncate text-[11px] text-muted-foreground">Assin Fosu</p>
-            </div>
-          )}
         </div>
 
         {/* Nav */}
@@ -291,16 +298,23 @@ export function DashboardShell({
               </SheetTrigger>
               <SheetContent side="left" className="w-[80vw] max-w-xs bg-sidebar">
                 {/* Mobile sidebar logo */}
-                <div className="flex items-center gap-2.5 px-1 pb-4 pt-2 border-b border-sidebar-border">
-                  <img
-                    src="/urban-vault-logo.jpg"
-                    alt={STORE.name}
-                    className="h-9 w-9 shrink-0 rounded-full object-cover shadow-glow"
-                  />
-                  <div className="min-w-0">
-                    <p className="truncate font-display text-sm font-extrabold">{STORE.name}</p>
-                    <p className="truncate text-[11px] text-muted-foreground">Admin Panel</p>
-                  </div>
+                <div className="px-1 pb-4 pt-2 border-b border-sidebar-border">
+                  <Link
+                    to="/"
+                    aria-label="Home"
+                    onClick={() => setMobileOpen(false)}
+                    className="flex min-w-0 items-center gap-2.5 rounded-lg outline-none transition-opacity hover:opacity-80"
+                  >
+                    <img
+                      src="/urban-vault-logo.jpg"
+                      alt={STORE.name}
+                      className="h-9 w-9 shrink-0 rounded-full object-cover shadow-glow"
+                    />
+                    <div className="min-w-0">
+                      <p className="truncate font-display text-sm font-extrabold">{STORE.name}</p>
+                      <p className="truncate text-[11px] text-muted-foreground">Admin Panel</p>
+                    </div>
+                  </Link>
                 </div>
                 <div className="mt-4">
                   <NavList onNavigate={() => setMobileOpen(false)} />
@@ -340,6 +354,18 @@ export function DashboardShell({
                 onClick={() => setCmdOpen(true)}
               >
                 <Search className="h-5 w-5" />
+              </Button>
+
+              {/* Scan product QR / barcode */}
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setScanOpen(true)}
+                aria-label="Scan QR or barcode"
+                className="h-8 gap-1.5 rounded-lg border-border px-2.5 text-xs font-semibold hover:bg-surface-muted"
+              >
+                <ScanLine className="h-4 w-4 text-primary" />
+                <span className="hidden sm:inline">Scan</span>
               </Button>
 
               {/* Theme toggle */}
@@ -424,6 +450,16 @@ export function DashboardShell({
                 Go to customer account &amp; orders
               </Link>
             </CommandItem>
+            <CommandItem
+              value="scan qr barcode lookup product price"
+              onSelect={() => {
+                setCmdOpen(false);
+                setScanOpen(true);
+              }}
+            >
+              <ScanLine className="text-muted-foreground" />
+              Scan product QR / barcode
+            </CommandItem>
             <CommandItem value="view store" asChild>
               <Link to="/" onClick={() => setCmdOpen(false)}>
                 <Store className="text-muted-foreground" />
@@ -433,6 +469,8 @@ export function DashboardShell({
           </CommandGroup>
         </CommandList>
       </CommandDialog>
+      {/* QR / Barcode Scanner Dialog */}
+      <ScanLookupDialog open={scanOpen} onOpenChange={setScanOpen} />
     </div>
   );
 }

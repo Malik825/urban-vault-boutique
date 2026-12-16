@@ -4,8 +4,6 @@ import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { mapProduct, type ProductRow, type CatalogProduct } from "@/lib/catalog";
 
-import { products as fallbackProducts } from "@/lib/store-data";
-
 /** In-memory server cache for published catalogue (60s TTL) */
 let cachedPublishedCatalog: CatalogProduct[] | null = null;
 let cacheTimestamp = 0;
@@ -23,10 +21,7 @@ export const listPublishedProducts = createServerFn({ method: "GET" }).handler(a
     const url = process.env["SUPABASE_URL"] || process.env["VITE_SUPABASE_URL"] || import.meta.env["VITE_SUPABASE_URL"];
 
     if (!key || !url) {
-      const fallback = fallbackProducts.map((p) => ({ ...p, dbId: p.id, sku: p.id, lowStockThreshold: 3 }));
-      cachedPublishedCatalog = fallback;
-      cacheTimestamp = Date.now();
-      return fallback;
+      return [];
     }
 
     const supabase = createClient<Database>(url, key, {
@@ -52,12 +47,14 @@ export const listPublishedProducts = createServerFn({ method: "GET" }).handler(a
       .order("created_at", { ascending: false })
       .order("name", { ascending: true });
 
-    if (error || !data || data.length === 0) {
-      if (cachedPublishedCatalog) return cachedPublishedCatalog;
-      const fallback = fallbackProducts.map((p) => ({ ...p, dbId: p.id, sku: p.id, lowStockThreshold: 3 }));
-      cachedPublishedCatalog = fallback;
+    if (error) {
+      console.error("[ServerFn] Failed to fetch published products:", error.message);
+      return cachedPublishedCatalog ?? [];
+    }
+    if (!data || data.length === 0) {
+      cachedPublishedCatalog = [];
       cacheTimestamp = Date.now();
-      return fallback;
+      return [];
     }
     
     const mapped = (data as unknown as ProductRow[]).map(mapProduct);
@@ -65,12 +62,8 @@ export const listPublishedProducts = createServerFn({ method: "GET" }).handler(a
     cacheTimestamp = Date.now();
     return mapped;
   } catch (err: any) {
-    console.warn("[ServerFn] Using demo fallback catalogue due to fetch issue:", err?.message || err);
-    if (cachedPublishedCatalog) return cachedPublishedCatalog;
-    const fallback = fallbackProducts.map((p) => ({ ...p, dbId: p.id, sku: p.id, lowStockThreshold: 3 }));
-    cachedPublishedCatalog = fallback;
-    cacheTimestamp = Date.now();
-    return fallback;
+    console.error("[ServerFn] Error fetching published products:", err?.message || err);
+    return cachedPublishedCatalog ?? [];
   }
 });
 
