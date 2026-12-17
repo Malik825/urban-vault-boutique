@@ -1,23 +1,15 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState, useEffect } from "react";
 import {
-  ArrowLeft,
   CheckCircle2,
   ChevronRight,
-  LayoutGrid,
   Loader2,
   Copy,
   Check,
   MessageCircle,
   Printer,
-  ShoppingBag,
-  Tag,
   Truck,
-  ShieldCheck,
   Building2,
-  CreditCard,
-  Smartphone,
-  Info,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -35,11 +27,10 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useCart } from "@/lib/cart";
-import { useStoreSettings } from "@/lib/settings";
 import { useAuth } from "@/lib/auth";
 import { createCustomerOrder } from "@/lib/order.functions";
-import { initializePaystackCheckout, PAYSTACK_PUBLIC_KEY } from "@/lib/paystack";
-import { formatPrice, STORE, GHANA_REGIONS, whatsappLink } from "@/lib/store-data";
+import { initializePaystackCheckout } from "@/lib/paystack";
+import { formatPrice, STORE, GHANA_REGIONS } from "@/lib/store-data";
 import { optimizeImageUrl } from "@/lib/image";
 
 export const Route = createFileRoute("/checkout")({
@@ -87,12 +78,6 @@ interface OrderConfirmationData {
   createdAt: string;
 }
 
-const PROMO_CODES: Record<string, { discountPercent?: number; label: string }> = {
-  VAULTVIP10: { discountPercent: 10, label: "VIP Club 10% Welcome Discount" },
-  WELCOME10: { discountPercent: 10, label: "10% off welcome discount" },
-  GHANA10: { discountPercent: 10, label: "10% African retail promo" },
-};
-
 function CheckoutPage() {
   const { user } = useAuth();
   const { items, subtotal, clearCart } = useCart();
@@ -126,35 +111,8 @@ function CheckoutPage() {
     }
   }, [user]);
 
-  // Promo Code State
-  const [promoInput, setPromoInput] = useState("");
-  const [appliedPromo, setAppliedPromo] = useState<string | null>(null);
-
-  // Delivery fee is confirmed on dispatch (no preset delivery fee charged at checkout)
-  const shipping = 0;
-
-  const discountPercent = appliedPromo && PROMO_CODES[appliedPromo]?.discountPercent ? PROMO_CODES[appliedPromo].discountPercent! : 0;
-  const discountAmount = Math.round((subtotal * discountPercent) / 100);
-  const total = Math.max(0, subtotal - discountAmount);
-
-  const handleApplyPromo = (e: React.FormEvent) => {
-    e.preventDefault();
-    const code = promoInput.trim().toUpperCase();
-    if (!code) return;
-
-    if (PROMO_CODES[code]) {
-      setAppliedPromo(code);
-      toast.success(`Coupon applied: ${PROMO_CODES[code].label}`);
-    } else {
-      toast.error("Invalid promo code. Try WELCOME10 or GHANA10");
-    }
-  };
-
-  const handleRemovePromo = () => {
-    setAppliedPromo(null);
-    setPromoInput("");
-    toast.info("Coupon removed");
-  };
+  // Delivery fee is applied outside checkout (confirmed on dispatch)
+  const total = Math.max(0, subtotal);
 
   const executeOrderCreation = async (paymentRef?: string, paidStatus: "paid" | "pending" = "pending") => {
     let paymentLabel = "Cash on Delivery";
@@ -178,7 +136,6 @@ function CheckoutPage() {
         region: deliveryMethod === "pickup" ? "Central Region" : region,
         paymentMethod: paymentLabel,
         momoProvider: paymentMethod === "momo" ? "Paystack Mobile Money" : undefined,
-        promoCode: appliedPromo || undefined,
         paymentReference: paymentRef,
         paymentStatus: paidStatus,
         items: items.map((i) => ({
@@ -320,9 +277,11 @@ function CheckoutPage() {
         <header className="border-b border-border bg-background py-4 sticky top-0 z-30">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 flex items-center justify-between">
             <Link to="/" className="flex items-center gap-2.5 outline-none">
-              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-brand-gradient text-primary-foreground shadow-glow">
-                <LayoutGrid className="h-4 w-4" />
-              </span>
+              <img
+                src={STORE.logoUrl || "/urban-vault-logo.jpg"}
+                alt={STORE.name}
+                className="h-9 w-9 shrink-0 rounded-full border border-border object-cover"
+              />
               <span className="font-display text-lg font-extrabold tracking-tight">
                 {STORE.name}
               </span>
@@ -345,12 +304,12 @@ function CheckoutPage() {
                 <CheckCircle2 className="h-9 w-9" />
               </div>
               <h1 className="font-display text-2xl font-extrabold tracking-tight sm:text-3xl">
-                {isPaid ? "Payment Successful & Order Confirmed!" : "Thank You For Your Order!"}
+                {isPaid ? "Payment confirmed" : "Order confirmed"}
               </h1>
               <p className="text-muted-foreground text-sm max-w-md mx-auto leading-relaxed">
                 {isPaid
-                  ? "Your payment was securely verified via Paystack Ghana. Our concierge logistics team is already preparing your boutique order."
-                  : "Your order has been registered. Our logistics team will contact you to verify delivery and finalize dispatch."}
+                  ? "Paystack verified your payment. We are preparing your order."
+                  : "We received your order. We will contact you to confirm delivery."}
               </p>
             </div>
 
@@ -358,11 +317,11 @@ function CheckoutPage() {
             <div className="flex flex-col sm:flex-row items-center justify-between gap-4 rounded-2xl border border-primary/20 bg-primary-soft/40 p-4 sm:p-5">
               <div className="space-y-1 text-center sm:text-left">
                 <div className="flex items-center gap-2 justify-center sm:justify-start">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Order Reference</p>
+                  <p className="text-xs font-medium text-muted-foreground">Order reference</p>
                   {isPaid && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-primary/20 px-2 py-0.5 text-[10px] font-bold text-primary border border-primary/30">
-                      <ShieldCheck className="h-3 w-3" /> Paystack Paid
-                    </span>
+                    <Badge variant="outline" className="border-primary/40 bg-primary/10 text-primary text-[10px]">
+                      Paid
+                    </Badge>
                   )}
                 </div>
                 <p className="font-mono text-xl font-extrabold text-foreground">{orderConfirmation.orderId}</p>
@@ -393,8 +352,8 @@ function CheckoutPage() {
             {/* Summary Details */}
             <div className="grid gap-6 sm:grid-cols-2 text-sm">
               <div className="space-y-3 rounded-2xl border border-border bg-surface-muted/50 p-5">
-                <h3 className="font-display text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                  Delivery &amp; Customer
+                <h3 className="text-xs font-semibold text-muted-foreground">
+                  Delivery and customer
                 </h3>
                 <div className="space-y-1.5">
                   <p className="font-semibold text-foreground">{orderConfirmation.customerName}</p>
@@ -414,8 +373,8 @@ function CheckoutPage() {
 
               <div className="space-y-3 rounded-2xl border border-border bg-surface-muted/50 p-5">
                 <div className="flex items-center justify-between">
-                  <h3 className="font-display text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                    Payment Summary
+                  <h3 className="text-xs font-semibold text-muted-foreground">
+                    Payment summary
                   </h3>
                   {isPaid ? (
                     <Badge variant="outline" className="border-primary/40 bg-primary/10 text-primary font-bold text-[10px]">
@@ -430,21 +389,15 @@ function CheckoutPage() {
                 <div className="space-y-1.5">
                   <p className="font-semibold text-foreground text-xs">{orderConfirmation.paymentMethod}</p>
                   <div className="flex justify-between text-muted-foreground text-xs pt-1">
-                    <span>Subtotal:</span>
+                    <span>Subtotal</span>
                     <span>{formatPrice(orderConfirmation.subtotal)}</span>
                   </div>
-                  {orderConfirmation.discount > 0 && (
-                    <div className="flex justify-between text-primary text-xs">
-                      <span>Discount ({orderConfirmation.promoCode}):</span>
-                      <span>-{formatPrice(orderConfirmation.discount)}</span>
-                    </div>
-                  )}
                   <div className="flex justify-between text-muted-foreground text-xs">
-                    <span>Shipping Fee:</span>
-                    <span>{orderConfirmation.shipping > 0 ? formatPrice(orderConfirmation.shipping) : "Free Pickup"}</span>
+                    <span>Delivery</span>
+                    <span>{orderConfirmation.deliveryMethod === "pickup" ? "Free pickup" : "Delivery fee applied"}</span>
                   </div>
                   <div className="flex justify-between font-bold text-sm text-foreground pt-1 border-t border-border">
-                    <span>Total Amount:</span>
+                    <span>Total</span>
                     <span className="text-primary font-display text-base">{formatPrice(orderConfirmation.total)}</span>
                   </div>
                 </div>
@@ -453,7 +406,7 @@ function CheckoutPage() {
 
             {/* Ordered Items */}
             <div className="space-y-3">
-              <h3 className="font-display text-base font-bold">Ordered Products</h3>
+              <h3 className="font-display text-base font-bold">Ordered products</h3>
               <div className="divide-y divide-border rounded-2xl border border-border overflow-hidden">
                 {orderConfirmation.items.map((item) => (
                   <div key={item.id} className="flex items-center gap-4 p-3.5 bg-card">
@@ -489,9 +442,11 @@ function CheckoutPage() {
         <div className="mx-auto max-w-2xl">
           <div className="flex items-center justify-between mb-8">
             <Link to="/" className="flex items-center gap-2.5 outline-none">
-              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-brand-gradient text-primary-foreground shadow-glow">
-                <LayoutGrid className="h-4 w-4" />
-              </span>
+              <img
+                src={STORE.logoUrl || "/urban-vault-logo.jpg"}
+                alt={STORE.name}
+                className="h-9 w-9 shrink-0 rounded-full border border-border object-cover"
+              />
               <span className="font-display text-lg font-extrabold tracking-tight">
                 {STORE.name}
               </span>
@@ -504,45 +459,34 @@ function CheckoutPage() {
             <span className="font-semibold text-foreground">Checkout</span>
           </nav>
 
-          {/* Account status banner */}
-          {user ? (
-            <div className="mb-6 rounded-2xl border border-primary/30 bg-primary/5 p-4 flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5">
-                <ShieldCheck className="h-4 w-4 text-primary shrink-0" />
-                <span className="text-xs sm:text-sm text-foreground">
-                  Signed in as <strong>{user.email}</strong> — order will be linked to your account.
-                </span>
-              </div>
+          {/* Account status */}
+          {user && (
+            <div className="mb-6 rounded-xl border border-border bg-surface-muted/50 px-4 py-3 flex items-center justify-between gap-3">
+              <span className="text-xs sm:text-sm text-foreground">
+                Signed in as <strong>{user.email}</strong>. This order links to your account.
+              </span>
               <Button asChild variant="ghost" size="sm" className="text-xs text-primary font-semibold shrink-0">
-                <Link to="/account">My Account</Link>
-              </Button>
-            </div>
-          ) : (
-            <div className="mb-6 rounded-2xl border border-amber-400/40 bg-amber-400/8 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5">
-                <Info className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0" />
-                <span className="text-xs sm:text-sm text-foreground">
-                  <strong>Sign in to complete checkout.</strong>{" "}
-                  Fill your details below, then sign in at the bottom to place your order.
-                </span>
-              </div>
-              <Button asChild variant="outline" size="sm" className="text-xs shrink-0 font-semibold border-amber-400/60 text-amber-700 dark:text-amber-400 hover:bg-amber-400/10">
-                <Link to="/auth" search={{ redirect: "/checkout" }}>
-                  Sign In / Register
-                </Link>
+                <Link to="/account">My account</Link>
               </Button>
             </div>
           )}
 
           <form onSubmit={handleSubmit} className="space-y-8">
-            {/* 1. Contact Information */}
+            {/* 1. Contact information */}
             <section className="space-y-4">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <h2 className="font-display text-base font-bold tracking-tight flex items-center gap-2">
                   <span className="grid h-6 w-6 place-items-center rounded-full bg-primary/10 text-primary text-xs font-bold">1</span>
-                  Contact Information
+                  Contact information
                 </h2>
-                <span className="text-xs text-muted-foreground">No account required</span>
+                {!user && (
+                  <span className="text-xs text-muted-foreground">
+                    Guest checkout.{" "}
+                    <Link to="/auth" search={{ redirect: "/checkout" }} className="font-semibold text-primary hover:underline">
+                      Sign in
+                    </Link>
+                  </span>
+                )}
               </div>
 
               <div className="grid gap-3 sm:grid-cols-2">
@@ -568,7 +512,7 @@ function CheckoutPage() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="phone">Phone / WhatsApp Number *</Label>
+                  <Label htmlFor="phone">Phone or WhatsApp *</Label>
                   <Input
                     id="phone"
                     type="tel"
@@ -577,14 +521,13 @@ function CheckoutPage() {
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                   />
-                  <p className="text-[11px] text-muted-foreground">Used for delivery updates &amp; WhatsApp receipt</p>
                 </div>
 
                 <div className="space-y-1.5">
                   <Label htmlFor="email" className="flex items-center justify-between">
                     <span>Email address</span>
                     {(paymentMethod === "card" || paymentMethod === "momo") && (
-                      <span className="text-[10px] font-semibold text-primary">Required for Paystack receipt</span>
+                      <span className="text-[11px] font-medium text-primary">Required for Paystack</span>
                     )}
                   </Label>
                   <Input
@@ -594,16 +537,15 @@ function CheckoutPage() {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                   />
-                  <p className="text-[11px] text-muted-foreground">Order confirmation &amp; Paystack payment receipt</p>
                 </div>
               </div>
             </section>
 
-            {/* 2. Delivery Experience - Requirement 7 */}
+            {/* 2. Delivery details */}
             <section className="space-y-4 pt-4 border-t border-border">
               <h2 className="font-display text-base font-bold tracking-tight flex items-center gap-2">
                 <span className="grid h-6 w-6 place-items-center rounded-full bg-primary/10 text-primary text-xs font-bold">2</span>
-                Delivery Details
+                Delivery details
               </h2>
 
               {/* Delivery vs Pickup Toggle */}
@@ -620,7 +562,7 @@ function CheckoutPage() {
                   <Truck className="h-5 w-5 text-primary shrink-0" />
                   <div>
                     <p className="text-sm font-semibold">Delivery</p>
-                    <p className="text-xs text-muted-foreground">Doorstep dispatch</p>
+                    <p className="text-xs text-muted-foreground">Delivery fee applied</p>
                   </div>
                 </button>
 
@@ -635,8 +577,8 @@ function CheckoutPage() {
                 >
                   <Building2 className="h-5 w-5 text-primary shrink-0" />
                   <div>
-                    <p className="text-sm font-semibold">In-Store Pickup</p>
-                    <p className="text-xs text-muted-foreground">Free at Boutique Flagship</p>
+                    <p className="text-sm font-semibold">In-store pickup</p>
+                    <p className="text-xs text-muted-foreground">Free</p>
                   </div>
                 </button>
               </div>
@@ -652,7 +594,7 @@ function CheckoutPage() {
                       <SelectContent>
                         {GHANA_REGIONS.map((r) => (
                           <SelectItem key={r.name} value={r.name}>
-                            {r.name} — {r.eta}
+                            {r.name} ({r.eta})
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -660,7 +602,7 @@ function CheckoutPage() {
                   </div>
 
                   <div className="space-y-1.5">
-                    <Label htmlFor="city">City / Town *</Label>
+                    <Label htmlFor="city">City or town *</Label>
                     <Input
                       id="city"
                       required
@@ -671,7 +613,7 @@ function CheckoutPage() {
                   </div>
 
                   <div className="space-y-1.5 sm:col-span-2">
-                    <Label htmlFor="address">Street Address / Landmark *</Label>
+                    <Label htmlFor="address">Street address or landmark *</Label>
                     <Input
                       id="address"
                       required
@@ -683,166 +625,114 @@ function CheckoutPage() {
                 </div>
               ) : (
                 <div className="rounded-xl border border-border bg-surface-muted p-4 text-xs space-y-1">
-                  <p className="font-semibold text-foreground">Pickup Location:</p>
+                  <p className="font-semibold text-foreground">Pickup location</p>
                   <p className="text-muted-foreground">{STORE.pickupLocation}</p>
-                  <p className="text-primary font-medium pt-1">
-                    Pickup is free. Orders are prepared within 2 hours of confirmation.
-                  </p>
                 </div>
               )}
             </section>
 
-            {/* 3. Ghana Payment Experience - Requirement 6 */}
+            {/* 3. Payment method */}
             <section className="space-y-4 pt-4 border-t border-border">
-              <div className="flex items-center justify-between">
-                <h2 className="font-display text-base font-bold tracking-tight flex items-center gap-2">
-                  <span className="grid h-6 w-6 place-items-center rounded-full bg-primary/10 text-primary text-xs font-bold">3</span>
-                  Payment Method
-                </h2>
-              </div>
+              <h2 className="font-display text-base font-bold tracking-tight flex items-center gap-2">
+                <span className="grid h-6 w-6 place-items-center rounded-full bg-primary/10 text-primary text-xs font-bold">3</span>
+                Payment method
+              </h2>
 
-              <RadioGroup value={paymentMethod} onValueChange={setPaymentMethod} className="space-y-3">
-                {/* Mobile Money */}
+              <RadioGroup value={paymentMethod} onValueChange={setPaymentMethod} className="space-y-2.5">
                 <div
-                  className={`rounded-2xl border p-4 transition-all ${
+                  className={`rounded-xl border p-4 transition-all ${
                     paymentMethod === "momo" ? "border-primary bg-primary/5 ring-1 ring-primary" : "border-border bg-card"
                   }`}
                 >
-                  <div className="flex items-start justify-between cursor-pointer" onClick={() => setPaymentMethod("momo")}>
-                    <div className="flex items-start gap-3">
-                      <RadioGroupItem value="momo" id="momo" className="mt-1" />
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <Label htmlFor="momo" className="font-bold text-sm cursor-pointer block">
-                            Mobile Money (MoMo via Paystack)
-                          </Label>
-                          <span className="rounded bg-primary/10 border border-primary/30 px-1.5 py-0.2 text-[10px] font-bold text-primary">
-                            Instant Prompt
-                          </span>
-                        </div>
-                        <p className="text-xs text-muted-foreground mt-0.5">
-                          MTN Mobile Money, Telecel Cash &amp; AirtelTigo Money via Paystack Ghana
-                        </p>
-                      </div>
+                  <div className="flex items-start gap-3 cursor-pointer" onClick={() => setPaymentMethod("momo")}>
+                    <RadioGroupItem value="momo" id="momo" className="mt-1" />
+                    <div>
+                      <Label htmlFor="momo" className="font-semibold text-sm cursor-pointer block">
+                        Mobile money (Paystack)
+                      </Label>
+                      <p className="text-xs text-muted-foreground mt-0.5">
+                        MTN MoMo, Telecel Cash, or AirtelTigo Money
+                      </p>
                     </div>
-                    <Smartphone className="h-5 w-5 text-amber-500 shrink-0" />
                   </div>
                 </div>
 
-                {/* Card / Paystack */}
                 <div
-                  className={`rounded-2xl border p-4 transition-all ${
+                  className={`rounded-xl border p-4 transition-all ${
                     paymentMethod === "card" ? "border-primary bg-primary/5 ring-1 ring-primary" : "border-border bg-card"
                   }`}
                 >
-                  <div className="flex items-start justify-between cursor-pointer" onClick={() => setPaymentMethod("card")}>
-                    <div className="flex items-start gap-3">
-                      <RadioGroupItem value="card" id="card" className="mt-1" />
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <Label htmlFor="card" className="font-bold text-sm cursor-pointer block">
-                            Debit / Credit Card (Paystack)
-                          </Label>
-                          <span className="rounded bg-blue-500/10 border border-blue-500/30 px-1.5 py-0.2 text-[10px] font-bold text-blue-600 dark:text-blue-400">
-                            Visa &bull; Mastercard
-                          </span>
-                        </div>
-                        <p className="text-xs text-muted-foreground mt-0.5">
-                          Instant card payment secured by Paystack (Ghana &amp; International cards)
-                        </p>
-                      </div>
+                  <div className="flex items-start gap-3 cursor-pointer" onClick={() => setPaymentMethod("card")}>
+                    <RadioGroupItem value="card" id="card" className="mt-1" />
+                    <div>
+                      <Label htmlFor="card" className="font-semibold text-sm cursor-pointer block">
+                        Card (Paystack)
+                      </Label>
+                      <p className="text-xs text-muted-foreground mt-0.5">
+                        Visa and Mastercard
+                      </p>
                     </div>
-                    <CreditCard className="h-5 w-5 text-blue-500 shrink-0" />
                   </div>
                 </div>
 
-                {/* Cash on Delivery */}
                 <div
-                  className={`rounded-2xl border p-4 transition-all ${
+                  className={`rounded-xl border p-4 transition-all ${
                     paymentMethod === "cod" ? "border-primary bg-primary/5 ring-1 ring-primary" : "border-border bg-card"
                   }`}
                 >
-                  <div className="flex items-start justify-between cursor-pointer" onClick={() => setPaymentMethod("cod")}>
-                    <div className="flex items-start gap-3">
-                      <RadioGroupItem value="cod" id="cod" className="mt-1" />
-                      <div>
-                        <Label htmlFor="cod" className="font-bold text-sm cursor-pointer block">
-                          Cash on Delivery (Pay upon Arrival)
-                        </Label>
-                        <p className="text-xs text-muted-foreground mt-0.5">
-                          Inspect your boutique items in person and pay cash or MoMo directly to the courier rider.
-                        </p>
-                      </div>
+                  <div className="flex items-start gap-3 cursor-pointer" onClick={() => setPaymentMethod("cod")}>
+                    <RadioGroupItem value="cod" id="cod" className="mt-1" />
+                    <div>
+                      <Label htmlFor="cod" className="font-semibold text-sm cursor-pointer block">
+                        Cash on delivery
+                      </Label>
+                      <p className="text-xs text-muted-foreground mt-0.5">
+                        Pay cash or MoMo to the rider on arrival
+                      </p>
                     </div>
-                    <Truck className="h-5 w-5 text-primary shrink-0" />
                   </div>
                 </div>
 
-                {/* WhatsApp Order Option */}
                 <div
-                  className={`rounded-2xl border p-4 transition-all ${
+                  className={`rounded-xl border p-4 transition-all ${
                     paymentMethod === "whatsapp" ? "border-primary bg-primary/5 ring-1 ring-primary" : "border-border bg-card"
                   }`}
                 >
-                  <div className="flex items-start justify-between cursor-pointer" onClick={() => setPaymentMethod("whatsapp")}>
-                    <div className="flex items-start gap-3">
-                      <RadioGroupItem value="whatsapp" id="whatsapp" className="mt-1" />
-                      <div>
-                        <Label htmlFor="whatsapp" className="font-bold text-sm cursor-pointer block">
-                          Order Directly via WhatsApp
-                        </Label>
-                        <p className="text-xs text-muted-foreground mt-0.5">
-                          Confirm specs, negotiate bulk discount, or pay cash upon physical verification
-                        </p>
-                      </div>
+                  <div className="flex items-start gap-3 cursor-pointer" onClick={() => setPaymentMethod("whatsapp")}>
+                    <RadioGroupItem value="whatsapp" id="whatsapp" className="mt-1" />
+                    <div>
+                      <Label htmlFor="whatsapp" className="font-semibold text-sm cursor-pointer block">
+                        WhatsApp order
+                      </Label>
+                      <p className="text-xs text-muted-foreground mt-0.5">
+                        Confirm your order and pay on WhatsApp
+                      </p>
                     </div>
-                    <MessageCircle className="h-5 w-5 text-primary shrink-0" />
                   </div>
                 </div>
               </RadioGroup>
             </section>
 
             <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-6 border-t border-border">
-              <Link to="/products" className="flex items-center text-xs font-medium text-primary hover:underline">
-                <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
+              <Link to="/products" className="text-xs font-medium text-primary hover:underline">
                 Return to catalogue
               </Link>
-              {!user ? (
-                /* Auth gate — shown instead of submit when guest */
-                <div className="w-full sm:w-auto flex flex-col items-stretch sm:items-end gap-2">
-                  <div className="rounded-2xl border border-amber-400/40 bg-amber-400/8 px-5 py-4 text-center sm:text-right">
-                    <p className="text-sm font-bold text-foreground">Ready to order?</p>
-                    <p className="mt-0.5 text-xs text-muted-foreground">
-                      Create a free account or sign in to place your order and track delivery.
-                    </p>
-                    <div className="mt-3 flex flex-col sm:flex-row gap-2 justify-center sm:justify-end">
-                      <Button asChild variant="outline" size="sm" className="text-xs font-semibold">
-                        <Link to="/auth" search={{ redirect: "/checkout" }}>Sign In</Link>
-                      </Button>
-                      <Button asChild size="sm" className="text-xs font-bold bg-primary hover:bg-primary/90 text-primary-foreground">
-                        <Link to="/auth" search={{ redirect: "/checkout", mode: "register" }}>Create Account — it's free</Link>
-                      </Button>
-                    </div>
-                  </div>
-                </div>
-              ) : (
-                <Button type="submit" size="lg" disabled={isSubmitting || items.length === 0} className="w-full sm:w-auto px-8 font-bold">
-                  {isSubmitting ? (
-                    <>
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                      {paymentMethod === "card" || paymentMethod === "momo" ? "Connecting to Paystack..." : "Confirming Order..."}
-                    </>
-                  ) : paymentMethod === "card" ? (
-                    `Pay with Card (Paystack) · ${formatPrice(total)}`
-                  ) : paymentMethod === "momo" ? (
-                    `Pay with MoMo (Paystack) · ${formatPrice(total)}`
-                  ) : paymentMethod === "whatsapp" ? (
-                    `Order via WhatsApp · ${formatPrice(total)}`
-                  ) : (
-                    `Place Order · ${formatPrice(total)}`
-                  )}
-                </Button>
-              )}
+              <Button type="submit" size="lg" disabled={isSubmitting || items.length === 0} className="w-full sm:w-auto px-8 font-bold">
+                {isSubmitting ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    {paymentMethod === "card" || paymentMethod === "momo" ? "Connecting to Paystack..." : "Confirming order..."}
+                  </>
+                ) : paymentMethod === "card" ? (
+                  `Pay with card · ${formatPrice(total)}`
+                ) : paymentMethod === "momo" ? (
+                  `Pay with MoMo · ${formatPrice(total)}`
+                ) : paymentMethod === "whatsapp" ? (
+                  `Order on WhatsApp · ${formatPrice(total)}`
+                ) : (
+                  `Place order · ${formatPrice(total)}`
+                )}
+              </Button>
             </div>
           </form>
         </div>
@@ -852,11 +742,10 @@ function CheckoutPage() {
       <div className="w-full border-t border-border bg-surface-muted px-4 py-8 sm:px-6 lg:w-[42%] lg:max-w-md lg:border-l lg:border-t-0 lg:px-8 xl:max-w-lg">
         <div className="sticky top-12 mx-auto max-w-2xl space-y-6">
           <div className="flex items-center justify-between">
-            <h2 className="font-display text-lg font-bold tracking-tight">Order Summary</h2>
-            <Badge variant="secondary" className="gap-1 font-semibold text-xs">
-              <ShoppingBag className="h-3.5 w-3.5" />
-              {items.reduce((acc, i) => acc + i.qty, 0)} items
-            </Badge>
+            <h2 className="font-display text-lg font-bold tracking-tight">Order summary</h2>
+            <span className="text-xs font-medium text-muted-foreground">
+              {items.reduce((acc, i) => acc + i.qty, 0)} {items.reduce((acc, i) => acc + i.qty, 0) === 1 ? "item" : "items"}
+            </span>
           </div>
 
           <ul className="divide-y divide-border/60 max-h-72 overflow-y-auto pr-1">
@@ -886,41 +775,6 @@ function CheckoutPage() {
             ))}
           </ul>
 
-          {/* Promo Code Box */}
-          <div className="rounded-2xl border border-border bg-card p-4">
-            <Label htmlFor="promo" className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5 mb-2">
-              <Tag className="h-3.5 w-3.5" /> Coupon / Promo Code
-            </Label>
-            {appliedPromo ? (
-              <div className="flex items-center justify-between rounded-xl bg-primary/10 border border-primary/30 p-2.5 text-xs text-primary font-semibold">
-                <span>Applied: {appliedPromo} ({PROMO_CODES[appliedPromo]?.label})</span>
-                <button
-                  type="button"
-                  onClick={handleRemovePromo}
-                  className="text-muted-foreground hover:text-foreground font-bold ml-2 underline"
-                >
-                  Remove
-                </button>
-              </div>
-            ) : (
-              <form onSubmit={handleApplyPromo} className="flex gap-2">
-                <Input
-                  id="promo"
-                  placeholder="e.g. WELCOME10"
-                  value={promoInput}
-                  onChange={(e) => setPromoInput(e.target.value)}
-                  className="h-9 uppercase text-xs font-mono"
-                />
-                <Button type="submit" variant="secondary" className="h-9 text-xs px-3 font-semibold">
-                  Apply
-                </Button>
-              </form>
-            )}
-            <p className="mt-2 text-[11px] text-muted-foreground">
-              Available promo codes: <code className="font-semibold text-foreground">WELCOME10</code> or <code className="font-semibold text-foreground">GHANA10</code>
-            </p>
-          </div>
-
           <Separator />
 
           <div className="space-y-2.5 text-sm">
@@ -928,18 +782,12 @@ function CheckoutPage() {
               <span>Subtotal</span>
               <span className="font-medium text-foreground">{formatPrice(subtotal)}</span>
             </div>
-            {discountAmount > 0 && (
-              <div className="flex justify-between text-primary font-medium">
-                <span>Discount ({appliedPromo})</span>
-                <span>-{formatPrice(discountAmount)}</span>
-              </div>
-            )}
             <div className="flex justify-between text-muted-foreground">
               <span>
-                {deliveryMethod === "pickup" ? "In-Store Pickup" : `Delivery (${region})`}
+                {deliveryMethod === "pickup" ? "In-store pickup" : "Delivery"}
               </span>
-              <span className={`font-medium ${deliveryMethod === "pickup" ? "text-emerald-600 dark:text-emerald-400 font-semibold" : "text-foreground"}`}>
-                {deliveryMethod === "pickup" ? "Free" : "Confirmed on dispatch"}
+              <span className={`font-medium ${deliveryMethod === "pickup" ? "text-emerald-600 dark:text-emerald-400" : "text-foreground"}`}>
+                {deliveryMethod === "pickup" ? "Free" : "Delivery fee applied"}
               </span>
             </div>
           </div>
@@ -947,19 +795,10 @@ function CheckoutPage() {
           <Separator />
 
           <div className="flex items-center justify-between">
-            <span className="text-base font-semibold">Total Amount</span>
-            <div className="flex items-baseline gap-1.5">
-              <span className="text-xs text-muted-foreground">GHS</span>
-              <span className="font-display text-2xl font-extrabold tracking-tight text-primary">
-                {formatPrice(total)}
-              </span>
-            </div>
-          </div>
-
-          <div className="pt-2 text-center">
-            <p className="text-[11px] text-muted-foreground">
-              🛡️ Secure Checkout · Backed by {STORE.name} quality &amp; authenticity guarantee
-            </p>
+            <span className="text-base font-semibold">Total</span>
+            <span className="font-display text-2xl font-extrabold tracking-tight text-primary">
+              {formatPrice(total)}
+            </span>
           </div>
         </div>
       </div>

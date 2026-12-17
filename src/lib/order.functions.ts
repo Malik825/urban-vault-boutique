@@ -122,27 +122,10 @@ export const createCustomerOrder = createServerFn({ method: "POST" })
       }
 
       // Calculate Shipping
-      let shippingFee = 0;
-      if (data.deliveryMethod === "delivery") {
-        const isLocal = (data.region && (data.region.includes("Central") || data.region.includes("Assin"))) ||
-                        (data.city && data.city.toLowerCase().includes("assin"));
-        shippingFee = isLocal ? 35 : 60;
-        // Automatic free delivery over GH₵ 500
-        if (subtotal >= 500) {
-          shippingFee = 0;
-        }
-      }
-
-      // Calculate Discounts
-      let discountAmount = 0;
-      const promoUpper = (data.promoCode || "").toUpperCase().trim();
-      if (promoUpper === "WELCOME10" || promoUpper === "GHANA10" || promoUpper === "VAULTVIP10") {
-        discountAmount = Math.round(subtotal * 0.1);
-      } else if (promoUpper === "FREESHIP" && data.deliveryMethod === "delivery") {
-        discountAmount = shippingFee;
-      }
-
-      const finalTotal = Math.max(0, subtotal - discountAmount + shippingFee);
+      // Delivery fee is applied outside checkout (confirmed on dispatch)
+      const shippingFee = 0;
+      const discountAmount = 0;
+      const finalTotal = Math.max(0, subtotal);
 
       // 2. Identify or Auto-Provision Customer Account
       let assignedUserId = data.userId;
