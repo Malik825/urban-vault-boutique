@@ -21,6 +21,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import { STORE, formatPrice } from "@/lib/store-data";
 
 export type TaggableProduct = {
@@ -86,6 +87,7 @@ export function ProductTagDialog({
 }) {
   const [tagStyle, setTagStyle] = useState<TagStyle>("hang-tag");
   const [copies, setCopies] = useState("1");
+  const [showPrice, setShowPrice] = useState(false);
   const [tags, setTags] = useState<GeneratedTag[]>([]);
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
 
@@ -162,16 +164,16 @@ export function ProductTagDialog({
           t.product.compareAt && t.product.compareAt > t.product.price
             ? `<span class="compare">${escapeHtml(formatPrice(t.product.compareAt))}</span>`
             : "";
+        const priceHtml = showPrice
+          ? `<div class="price-row"><span class="price">${priceStr}</span>${compareStr}</div>`
+          : "";
         if (isHangTag) {
           return `
             <div class="tag hang-tag">
               <div class="punch-hole"></div>
               <div class="store-name">${escapeHtml(STORE.secondaryName || STORE.name)}</div>
               <div class="product-name">${escapeHtml(t.product.name)}</div>
-              <div class="price-row">
-                <span class="price">${priceStr}</span>
-                ${compareStr}
-              </div>
+              ${priceHtml}
               <div class="qr-wrap">
                 <img src="${t.qrDataUrl}" alt="QR ${escapeHtml(t.code)}" class="qr" />
                 <div class="scan-hint">Scan for price, sizes &amp; details</div>
@@ -185,10 +187,7 @@ export function ProductTagDialog({
             <div class="sticker-left">
               <div class="store-name">${escapeHtml(STORE.secondaryName || STORE.name)}</div>
               <div class="product-name">${escapeHtml(t.product.name)}</div>
-              <div class="price-row">
-                <span class="price">${priceStr}</span>
-                ${compareStr}
-              </div>
+              ${priceHtml}
               ${t.barcodeDataUrl ? `<img src="${t.barcodeDataUrl}" alt="Barcode ${escapeHtml(t.code)}" class="barcode" />` : `<div class="sku">${escapeHtml(t.code)}</div>`}
             </div>
             <div class="sticker-right">
@@ -390,6 +389,17 @@ export function ProductTagDialog({
               </SelectContent>
             </Select>
           </div>
+          <div className="flex items-center justify-between gap-3 border-t border-border/60 pt-2.5 sm:col-span-2">
+            <div>
+              <Label htmlFor="tag-show-price" className="text-xs font-semibold cursor-pointer">
+                Show price on tag
+              </Label>
+              <p className="text-[11px] text-muted-foreground">
+                Leave off so you never have to reprint tags when prices change.
+              </p>
+            </div>
+            <Switch id="tag-show-price" checked={showPrice} onCheckedChange={setShowPrice} />
+          </div>
         </div>
 
         {/* Tag Preview Grid */}
@@ -408,16 +418,18 @@ export function ProductTagDialog({
                   <p className="mt-1 line-clamp-2 text-xs font-bold leading-snug">
                     {tag.product.name}
                   </p>
-                  <div className="mt-1.5 flex items-baseline gap-1.5">
-                    <span className="font-display text-base font-black">
-                      {formatPrice(tag.product.price)}
-                    </span>
-                    {tag.product.compareAt && tag.product.compareAt > tag.product.price && (
-                      <span className="text-[11px] text-zinc-400 line-through">
-                        {formatPrice(tag.product.compareAt)}
+                  {showPrice && (
+                    <div className="mt-1.5 flex items-baseline gap-1.5">
+                      <span className="font-display text-base font-black">
+                        {formatPrice(tag.product.price)}
                       </span>
-                    )}
-                  </div>
+                      {tag.product.compareAt && tag.product.compareAt > tag.product.price && (
+                        <span className="text-[11px] text-zinc-400 line-through">
+                          {formatPrice(tag.product.compareAt)}
+                        </span>
+                      )}
+                    </div>
+                  )}
                   {tag.qrDataUrl && (
                     <img
                       src={tag.qrDataUrl}
@@ -448,16 +460,18 @@ export function ProductTagDialog({
                     <p className="mt-0.5 line-clamp-2 text-xs font-bold leading-snug">
                       {tag.product.name}
                     </p>
-                    <div className="mt-1 flex items-baseline gap-1.5">
-                      <span className="font-display text-sm font-black">
-                        {formatPrice(tag.product.price)}
-                      </span>
-                      {tag.product.compareAt && tag.product.compareAt > tag.product.price && (
-                        <span className="text-[10px] text-zinc-400 line-through">
-                          {formatPrice(tag.product.compareAt)}
+                    {showPrice && (
+                      <div className="mt-1 flex items-baseline gap-1.5">
+                        <span className="font-display text-sm font-black">
+                          {formatPrice(tag.product.price)}
                         </span>
-                      )}
-                    </div>
+                        {tag.product.compareAt && tag.product.compareAt > tag.product.price && (
+                          <span className="text-[10px] text-zinc-400 line-through">
+                            {formatPrice(tag.product.compareAt)}
+                          </span>
+                        )}
+                      </div>
+                    )}
                     {tag.barcodeDataUrl && (
                       <img
                         src={tag.barcodeDataUrl}
