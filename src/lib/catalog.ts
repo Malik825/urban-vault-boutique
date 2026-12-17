@@ -141,3 +141,34 @@ export function groupSpecs(specs: Record<string, string>) {
   return groups;
 }
 
+/**
+ * Deterministically interleaves products across categories in round-robin order
+ * (preserving newest-first order within each category) so a batch of uploads
+ * in one category (e.g. watches) doesn't crowd the top of the storefront.
+ */
+export function interleaveByCategory<T extends { category?: string | null }>(items: T[]): T[] {
+  if (items.length <= 2) return items;
+  const buckets = new Map<string, T[]>();
+  for (const item of items) {
+    const key = (item.category || "Other").trim().toLowerCase();
+    const list = buckets.get(key);
+    if (list) list.push(item);
+    else buckets.set(key, [item]);
+  }
+  const queues = Array.from(buckets.values());
+  const result: T[] = [];
+  let added = true;
+  let round = 0;
+  while (added) {
+    added = false;
+    for (const q of queues) {
+      if (round < q.length) {
+        result.push(q[round]!);
+        added = true;
+      }
+    }
+    round++;
+  }
+  return result;
+}
+

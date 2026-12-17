@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { createClient } from "@supabase/supabase-js";
 
 import type { Database } from "@/integrations/supabase/types";
-import { mapProduct, type ProductRow, type CatalogProduct } from "@/lib/catalog";
+import { interleaveByCategory, mapProduct, type ProductRow, type CatalogProduct } from "@/lib/catalog";
 
 /** In-memory server cache for published catalogue (60s TTL) */
 let cachedPublishedCatalog: CatalogProduct[] | null = null;
@@ -57,7 +57,7 @@ export const listPublishedProducts = createServerFn({ method: "GET" }).handler(a
       return [];
     }
     
-    const mapped = (data as unknown as ProductRow[]).map(mapProduct);
+    const mapped = interleaveByCategory((data as unknown as ProductRow[]).map(mapProduct));
     cachedPublishedCatalog = mapped;
     cacheTimestamp = Date.now();
     return mapped;
