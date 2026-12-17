@@ -23,60 +23,6 @@ import { STORE, whatsappLink } from "@/lib/store-data";
 import { useStoreSettings } from "@/lib/settings";
 import { supabase } from "@/integrations/supabase/client";
 
-/* ── Announcement Banner ───────────────────────────────────── */
-const BANNER_KEY = "uv-banner-dismissed-v1";
-
-function AnnouncementBanner() {
-  const [visible, setVisible] = useState(false);
-  const settings = useStoreSettings();
-
-  useEffect(() => {
-    const dismissed = sessionStorage.getItem(BANNER_KEY);
-    if (!dismissed) setVisible(true);
-  }, []);
-
-  const dismiss = () => {
-    sessionStorage.setItem(BANNER_KEY, "1");
-    setVisible(false);
-  };
-
-  if (!visible) return null;
-
-  const threshold = settings.freeDeliveryThreshold || "500";
-  const whatsappNumber = settings.whatsapp || STORE.whatsapp;
-  const whatsappRaw = whatsappNumber.replace(/[^0-9]/g, "");
-
-  return (
-    <AnimatePresence>
-      <motion.div
-        key="banner"
-        initial={{ height: 0, opacity: 0 }}
-        animate={{ height: "auto", opacity: 1 }}
-        exit={{ height: 0, opacity: 0 }}
-        transition={{ duration: 0.25, ease: "easeOut" }}
-        className="overflow-hidden"
-      >
-        <div className="relative flex items-center justify-center gap-2 bg-primary px-4 py-2 text-primary-foreground text-xs font-semibold">
-          <Truck className="h-3.5 w-3.5 shrink-0" />
-          <span>
-            Free delivery on orders over <strong>GH₵ {threshold}</strong> &nbsp;·&nbsp; Call/WhatsApp:{" "}
-            <a href={`tel:+${whatsappRaw}`} className="underline underline-offset-2">
-              {whatsappNumber}
-            </a>
-          </span>
-          <button
-            onClick={dismiss}
-            aria-label="Dismiss banner"
-            className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-0.5 hover:bg-primary-foreground/20 transition-colors"
-          >
-            <X className="h-3.5 w-3.5" />
-          </button>
-        </div>
-      </motion.div>
-    </AnimatePresence>
-  );
-}
-
 /* ── Floating WhatsApp Button ──────────────────────────────── */
 function WhatsAppFloat() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
@@ -560,7 +506,6 @@ function RootComponent() {
           <WishlistProvider>
             <CompareProvider>
               <div className="flex min-h-screen flex-col pb-16 sm:pb-0">
-                <AnnouncementBanner />
                 <Outlet />
                 <MobileNav />
               </div>
