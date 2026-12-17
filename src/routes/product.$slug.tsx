@@ -33,7 +33,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { ProductCard } from "@/components/storefront/product-card";
-import { ProductCodesCard } from "@/components/storefront/product-codes-card";
 import { SiteFooter } from "@/components/storefront/site-footer";
 import { SiteHeader } from "@/components/storefront/site-header";
 import { Reveal } from "@/components/reveal";
@@ -354,12 +353,6 @@ function ProductDetail() {
                   </p>
                 </div>
               </div>
-
-              <ProductCodesCard
-                sku={product.sku || product.id}
-                name={product.name}
-                price={product.price}
-              />
 
               <dl className="mt-6 grid grid-cols-2 gap-3">
                 {(Object.entries(product.specs) as [string, string][])
