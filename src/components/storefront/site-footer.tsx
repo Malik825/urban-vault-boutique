@@ -183,6 +183,26 @@ export function SiteFooter() {
           <p>
             © {new Date().getFullYear()} {STORE.name} · Curated unisex fashion &amp; streetwear, Assin Fosu, Ghana.
           </p>
+          <p className="text-xs text-muted-foreground">
+            Built by{" "}
+            <a
+              href="https://sulemalik.com"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-medium text-foreground/80 hover:text-primary transition-colors underline-offset-4 hover:underline"
+            >
+              Sule Malik
+            </a>{" "}
+            ·{" "}
+            <a
+              href="https://webaddict.me"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-medium text-foreground/80 hover:text-primary transition-colors underline-offset-4 hover:underline"
+            >
+              webaddict.me
+            </a>
+          </p>
           <div className="flex flex-wrap items-center gap-3">
             <Link to="/terms" className="hover:text-foreground transition-colors">Terms</Link>
             <Link to="/privacy" className="hover:text-foreground transition-colors">Privacy</Link>
