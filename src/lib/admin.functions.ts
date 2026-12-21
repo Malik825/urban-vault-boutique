@@ -248,7 +248,7 @@ export const adminGetStats = createServerFn({ method: "GET" }).handler(async () 
       .select(
         "id, sku, slug, name, brand, category, price, compare_at, rating, reviews_count, stock, low_stock_threshold, condition, status, badge, views, blurb, specs, created_at",
       ),
-    supabase.from("orders").select("id, status, total, created_at, customer_name, payment_status").order("created_at", { ascending: false }),
+    supabase.from("orders").select("id, status, total, shipping_address, created_at").order("created_at", { ascending: false }),
     supabase.from("profiles").select("id", { count: "exact", head: true }),
     supabase.from("sourcing_requests").select("id", { count: "exact", head: true }),
   ]);

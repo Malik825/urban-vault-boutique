@@ -63,7 +63,7 @@ function DashboardHome() {
   const stats = [
     {
       label: "Revenue",
-      value: live ? formatPrice((live.totalRevenue ?? 0) / 100) : "—",
+      value: live ? formatPrice(live.totalRevenue ?? 0) : "—",
       icon: Wallet,
       sub: `${live?.totalOrders ?? 0} orders total`,
     },
@@ -270,18 +270,32 @@ function DashboardHome() {
             <p className="py-6 text-center text-sm text-muted-foreground">No orders yet.</p>
           ) : (
             <ul className="divide-y divide-border">
-              {recentOrders.map((o: any) => (
-                <li key={o.id} className="flex items-center gap-3 py-3">
-                  <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-primary" />
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-semibold">
-                      #{String(o.id).slice(0, 8).toUpperCase()}
-                    </p>
-                    <p className="mt-0.5 text-xs text-muted-foreground capitalize">{o.status}</p>
-                  </div>
-                  <p className="shrink-0 text-sm font-semibold">{formatPrice((o.total ?? 0) / 100)}</p>
-                </li>
-              ))}
+              {recentOrders.map((o: any) => {
+                const addr = o.shipping_address as Record<string, any> | null;
+                const orderNo = addr?.["orderNumber"] || `#${String(o.id).slice(0, 8).toUpperCase()}`;
+                const customer = addr?.["customerName"] || "Customer";
+                const method = addr?.["deliveryMethod"] === "pickup" ? "In-store pickup" : "Delivery";
+                const statusLabel =
+                  o.status === "delivered" && addr?.["customerReceived"]
+                    ? "Received"
+                    : o.status === "processing"
+                      ? "Accepted"
+                      : o.status;
+                return (
+                  <li key={o.id} className="flex items-center gap-3 py-3">
+                    <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-primary" />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold">
+                        {orderNo} · {customer}
+                      </p>
+                      <p className="mt-0.5 text-xs text-muted-foreground capitalize">
+                        {statusLabel} · {method}
+                      </p>
+                    </div>
+                    <p className="shrink-0 text-sm font-semibold">{formatPrice(o.total ?? 0)}</p>
+                  </li>
+                );
+              })}
             </ul>
           )}
         </Panel>
