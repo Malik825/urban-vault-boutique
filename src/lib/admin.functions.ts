@@ -308,19 +308,113 @@ export const adminGetStats = createServerFn({ method: "GET" }).handler(async () 
   };
 });
 
-// ─── Customers (Profiles) ─────────────────────────────────────────────────────
+// ─── Customers (Profiles + Orders + Auth Emails) ──────────────────────────────
 
 export const adminListCustomers = createServerFn({ method: "GET" }).handler(async () => {
   try {
     const supabase = getAdminClient() as any;
-    const { data, error } = await supabase
-      .from("profiles")
-      .select("id, full_name, avatar_url, phone, updated_at")
-      .order("updated_at", { ascending: false })
-      .limit(100);
 
-    if (error) throw new Error(error.message);
-    return data ?? [];
+    const [profilesRes, ordersRes, usersRes] = await Promise.all([
+      supabase
+        .from("profiles")
+        .select("id, full_name, avatar_url, phone, updated_at")
+        .order("updated_at", { ascending: false })
+        .limit(200),
+      supabase
+        .from("orders")
+        .select("id, user_id, status, total, shipping_address, created_at")
+        .order("created_at", { ascending: false })
+        .limit(500),
+      supabase.auth.admin.listUsers({ perPage: 200 }).catch(() => ({ data: { users: [] } })),
+    ]);
+
+    if (profilesRes.error) throw new Error(profilesRes.error.message);
+
+    const authUsers: any[] = usersRes?.data?.users ?? [];
+    const authMap = new Map<string, any>();
+    for (const u of authUsers) {
+      authMap.set(u.id, u);
+    }
+
+    const ordersByUser = new Map<string, any[]>();
+    for (const o of ordersRes.data ?? []) {
+      if (!o.user_id) continue;
+      const list = ordersByUser.get(o.user_id) ?? [];
+      list.push(o);
+      ordersByUser.set(o.user_id, list);
+    }
+
+    const profiles: any[] = profilesRes.data ?? [];
+    const seenIds = new Set<string>();
+
+    const buildRecord = (id: string, profile?: any) => {
+      const auth = authMap.get(id);
+      const userOrders = ordersByUser.get(id) ?? [];
+      const validOrders = userOrders.filter((o) => o.status !== "cancelled");
+      const latestOrder = userOrders[0];
+      const latestAddr = latestOrder?.shipping_address as Record<string, any> | null;
+
+      const email: string | null =
+        auth?.email || latestAddr?.["email"] || null;
+      const fullName: string =
+        profile?.full_name ||
+        auth?.user_metadata?.["full_name"] ||
+        latestAddr?.["customerName"] ||
+        (email ? email.split("@")[0] : "Customer");
+      const phone: string | null =
+        profile?.phone ||
+        auth?.user_metadata?.["phone"] ||
+        latestAddr?.["phone"] ||
+        null;
+      const city: string | null = latestAddr?.["city"] || null;
+      const totalSpend = validOrders.reduce((sum, o) => sum + Number(o.total ?? 0), 0);
+
+      return {
+        id,
+        full_name: fullName,
+        email,
+        phone,
+        city,
+        avatar_url: profile?.avatar_url || auth?.user_metadata?.["avatar_url"] || null,
+        updated_at: profile?.updated_at || auth?.created_at || latestOrder?.created_at || new Date().toISOString(),
+        joined_at: auth?.created_at || profile?.updated_at || new Date().toISOString(),
+        ordersCount: validOrders.length,
+        totalSpend,
+        lastOrderAt: latestOrder?.created_at ?? null,
+        recentOrders: userOrders.slice(0, 6).map((o) => {
+          const a = o.shipping_address as Record<string, any> | null;
+          return {
+            id: o.id,
+            orderNumber: a?.["orderNumber"] || `#${String(o.id).slice(0, 8).toUpperCase()}`,
+            status: o.status,
+            customerReceived: Boolean(a?.["customerReceived"]),
+            total: Number(o.total ?? 0),
+            deliveryMethod: a?.["deliveryMethod"] || "delivery",
+            createdAt: o.created_at,
+          };
+        }),
+      };
+    };
+
+    const customers: ReturnType<typeof buildRecord>[] = [];
+    for (const p of profiles) {
+      seenIds.add(p.id);
+      customers.push(buildRecord(p.id, p));
+    }
+    // Include any auth users who placed orders or signed up without a profiles row
+    for (const u of authUsers) {
+      if (!seenIds.has(u.id)) {
+        seenIds.add(u.id);
+        customers.push(buildRecord(u.id));
+      }
+    }
+
+    customers.sort((a, b) => {
+      if (b.totalSpend !== a.totalSpend) return b.totalSpend - a.totalSpend;
+      return new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime();
+    });
+
+    return customers;
   } catch (err: any) {
     throw err;
   }
