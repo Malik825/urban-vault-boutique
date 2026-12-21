@@ -157,6 +157,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "twitter:site", content: "@urbanvaultgh" },
       { name: "twitter:image", content: `${STORE.siteUrl}${STORE.logoUrl}` },
       { name: "google-site-verification", content: "z4Nlw5F1LGGMNpfP9RRYknsC-zQB_3jJh5xPSSdDco8" },
+      { name: "google-site-verification", content: "OPHbIsQNKFREb4ncrRZBuInFFIK8k1GmNoNEwU6bd7I" },
     ],
     links: [
       {
