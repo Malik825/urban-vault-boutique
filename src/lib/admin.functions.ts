@@ -265,13 +265,19 @@ export const adminGetStats = createServerFn({ method: "GET" }).handler(async () 
     (p) => p.stock != null && p.stock > 0 && p.stock <= (p.lowStockThreshold ?? 5),
   );
 
-  const totalRevenue = orders
-    .filter((o) => o.status !== "cancelled")
-    .reduce((sum, o) => sum + (o.total ?? 0), 0);
+  // Only verified (paid) or admin-accepted orders appear on the main dashboard
+  const verifiedOrders = orders.filter((o) => {
+    if (o.status === "cancelled") return false;
+    const addr = o.shipping_address as Record<string, any> | null;
+    const isAccepted = ["processing", "shipped", "delivered"].includes(o.status ?? "");
+    const isVerifiedPayment =
+      addr?.["paymentStatus"] === "paid" || Boolean(addr?.["paymentReference"]);
+    return isAccepted || isVerifiedPayment;
+  });
 
-  const pendingOrders = orders.filter((o) =>
-    ["pending", "processing"].includes(o.status ?? ""),
-  );
+  const totalRevenue = verifiedOrders.reduce((sum, o) => sum + (o.total ?? 0), 0);
+
+  const pendingOrders = orders.filter((o) => o.status === "pending");
 
   // Real Category Breakdown for inventory
   const categoryCounts: Record<string, number> = {};
@@ -292,13 +298,13 @@ export const adminGetStats = createServerFn({ method: "GET" }).handler(async () 
     draftProducts: draftProducts.length,
     lowStockItems: lowStock.slice(0, 8),
     lowStockCount: lowStock.length,
-    totalOrders: orders.length,
+    totalOrders: verifiedOrders.length,
     pendingOrdersCount: pendingOrders.length,
     totalRevenue,
     totalCustomers: profilesRes.count ?? 0,
     totalSourcing: sourcingRes.count ?? 0,
     categoryDistribution,
-    recentOrders: orders.slice(0, 6),
+    recentOrders: verifiedOrders.slice(0, 6),
   };
 });
 

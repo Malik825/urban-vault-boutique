@@ -65,7 +65,7 @@ function DashboardHome() {
       label: "Revenue",
       value: live ? formatPrice(live.totalRevenue ?? 0) : "—",
       icon: Wallet,
-      sub: `${live?.totalOrders ?? 0} orders total`,
+      sub: `${live?.totalOrders ?? 0} verified orders`,
     },
     {
       label: "Products live",
@@ -83,7 +83,7 @@ function DashboardHome() {
       label: "Orders",
       value: live ? String(live.totalOrders) : "—",
       icon: Receipt,
-      sub: `${live?.pendingOrdersCount ?? 0} awaiting dispatch`,
+      sub: `${live?.pendingOrdersCount ?? 0} pending review`,
     },
     {
       label: "Concierge Requests",
@@ -265,9 +265,9 @@ function DashboardHome() {
       </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
-        <Panel title="Recent orders" subtitle="Most recent 6" className="lg:col-span-2">
+        <Panel title="Recent orders" subtitle="Accepted & verified" className="lg:col-span-2">
           {recentOrders.length === 0 ? (
-            <p className="py-6 text-center text-sm text-muted-foreground">No orders yet.</p>
+            <p className="py-6 text-center text-sm text-muted-foreground">No accepted or verified orders yet.</p>
           ) : (
             <ul className="divide-y divide-border">
               {recentOrders.map((o: any) => {
