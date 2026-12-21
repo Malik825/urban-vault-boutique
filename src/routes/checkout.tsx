@@ -14,6 +14,14 @@ import {
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -83,6 +91,7 @@ function CheckoutPage() {
   const { items, subtotal, clearCart } = useCart();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [orderConfirmation, setOrderConfirmation] = useState<OrderConfirmationData | null>(null);
+  const [successModalOpen, setSuccessModalOpen] = useState(false);
   const [copied, setCopied] = useState(false);
 
   // Form Fields
@@ -178,8 +187,9 @@ function CheckoutPage() {
     };
 
     setOrderConfirmation(confirmation);
+    setSuccessModalOpen(true);
     clearCart();
-    toast.success(`Order ${res.orderNumber} successfully registered!`);
+    toast.success(`Order ${res.orderNumber} received`);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -431,6 +441,63 @@ function CheckoutPage() {
             </div>
           </div>
         </main>
+
+        {/* Post-purchase Success Modal */}
+        <Dialog open={successModalOpen} onOpenChange={setSuccessModalOpen}>
+          <DialogContent className="max-w-md text-center">
+            <DialogHeader className="items-center text-center">
+              <div className="mx-auto mb-2 flex h-14 w-14 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-600">
+                <CheckCircle2 className="h-8 w-8" />
+              </div>
+              <DialogTitle className="font-display text-xl font-extrabold">
+                Order received
+              </DialogTitle>
+              <DialogDescription className="text-sm leading-relaxed">
+                We received order{" "}
+                <span className="font-mono font-bold text-foreground">
+                  {orderConfirmation.orderId}
+                </span>
+                {orderConfirmation.email &&
+                orderConfirmation.email !== "orders@urbanvaultgh.com" ? (
+                  <>
+                    {" "}
+                    and sent a confirmation email to{" "}
+                    <span className="font-medium text-foreground">{orderConfirmation.email}</span>.
+                  </>
+                ) : (
+                  "."
+                )}{" "}
+                Our team will review and accept it shortly.
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="rounded-xl border border-border bg-surface-muted/50 px-4 py-3 text-left text-xs space-y-1">
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Status</span>
+                <span className="font-semibold text-foreground">Pending admin acceptance</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Total</span>
+                <span className="font-bold text-primary">{formatPrice(orderConfirmation.total)}</span>
+              </div>
+            </div>
+
+            <DialogFooter className="flex-col sm:flex-row gap-2 pt-2">
+              <Button
+                variant="outline"
+                className="w-full sm:flex-1"
+                onClick={() => setSuccessModalOpen(false)}
+              >
+                View receipt
+              </Button>
+              <Button asChild className="w-full sm:flex-1">
+                <Link to="/account" onClick={() => setSuccessModalOpen(false)}>
+                  Track order
+                </Link>
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </div>
     );
   }

@@ -1,5 +1,6 @@
+import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { Download, FileText, Truck, ChevronDown } from "lucide-react";
+import { Check, CheckCircle2, Download, FileText, Truck, ChevronDown } from "lucide-react";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
@@ -29,6 +30,10 @@ interface OrderShippingAddress {
   city?: string;
   region?: string;
   address?: string;
+  acceptedAt?: string;
+  deliveredAt?: string;
+  customerReceived?: boolean;
+  customerReceivedAt?: string;
 }
 
 const ORDER_STATUSES = ["pending", "processing", "shipped", "delivered", "cancelled"] as const;
@@ -55,23 +60,51 @@ export const Route = createFileRoute("/_authenticated/dashboard/orders")({
   component: Orders,
 });
 
-function statusColor(status: string) {
+function statusLabel(status: string, customerReceived?: boolean) {
+  if (status === "delivered" && customerReceived) return "Received";
+  if (status === "processing") return "Accepted";
+  if (status === "pending") return "Pending";
+  if (status === "shipped") return "Shipped";
+  if (status === "delivered") return "Delivered";
+  if (status === "cancelled") return "Cancelled";
+  return status;
+}
+
+function statusColor(status: string, customerReceived?: boolean) {
+  if (status === "delivered" && customerReceived) {
+    return "border-transparent bg-emerald-500/15 text-emerald-700 dark:text-emerald-400";
+  }
   if (status === "delivered") return "border-transparent bg-primary-soft text-accent-foreground";
+  if (status === "processing") return "border-transparent bg-amber-500/15 text-amber-700 dark:text-amber-400";
   if (status === "cancelled") return "border-transparent bg-destructive/10 text-destructive";
   if (status === "shipped") return "border-transparent bg-blue-500/10 text-blue-600";
   return "";
 }
 
 function Orders() {
-  const orders = Route.useLoaderData() as Order[];
+  const initialOrders = Route.useLoaderData() as Order[];
+  const [orders, setOrders] = useState<Order[]>(initialOrders);
+  const [busyId, setBusyId] = useState<string | null>(null);
   const pending = orders.filter((o) => o.status === "pending" || o.status === "processing");
 
   async function updateStatus(id: string, status: string) {
+    setBusyId(id);
     try {
       await adminUpdateOrderStatus({ data: { id, status } });
-      toast.success(`Order marked as ${status}`);
+      setOrders((prev) =>
+        prev.map((o) => (o.id === id ? { ...o, status } : o)),
+      );
+      toast.success(
+        status === "processing"
+          ? "Order accepted — customer notified"
+          : status === "delivered"
+            ? "Order marked as delivered — customer notified"
+            : `Order marked as ${status}`,
+      );
     } catch {
       toast.error("Failed to update order status");
+    } finally {
+      setBusyId(null);
     }
   }
 
@@ -102,7 +135,7 @@ function Orders() {
                 <TableHead>Date</TableHead>
                 <TableHead>Shipping</TableHead>
                 <TableHead className="text-right">Total</TableHead>
-                <TableHead className="w-10" />
+                <TableHead className="text-right">Action</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -126,9 +159,22 @@ function Orders() {
                     </TableCell>
                     <TableCell>
                       <div className="flex flex-col gap-1 items-start">
-                        <Badge variant="secondary" className={statusColor(o.status ?? "")}>
-                          {o.status}
+                        <Badge
+                          variant="secondary"
+                          className={statusColor(o.status ?? "", addr?.customerReceived)}
+                        >
+                          {statusLabel(o.status ?? "", addr?.customerReceived)}
                         </Badge>
+                        {o.status === "delivered" && addr?.customerReceived && (
+                          <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
+                            <CheckCircle2 className="h-3 w-3" /> Confirmed by customer
+                          </span>
+                        )}
+                        {o.status === "delivered" && !addr?.customerReceived && (
+                          <span className="text-[10px] text-muted-foreground">
+                            Awaiting customer confirmation
+                          </span>
+                        )}
                         {addr?.paymentMethod && (
                           <span className="text-[10px] text-muted-foreground">
                             {addr.paymentMethod}
@@ -151,20 +197,44 @@ function Orders() {
                       {formatPrice(o.total ?? 0)}
                     </TableCell>
                     <TableCell>
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="icon-sm" aria-label="Change status">
-                            <ChevronDown className="h-4 w-4" />
+                      <div className="flex items-center justify-end gap-1.5">
+                        {o.status === "pending" && (
+                          <Button
+                            size="sm"
+                            variant="default"
+                            className="h-7 gap-1 px-2.5 text-xs"
+                            disabled={busyId === o.id}
+                            onClick={() => void updateStatus(o.id, "processing")}
+                          >
+                            <Check className="h-3.5 w-3.5" /> Accept
                           </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          {ORDER_STATUSES.map((s) => (
-                            <DropdownMenuItem key={s} onClick={() => void updateStatus(o.id, s)} className="capitalize">
-                              {s}
-                            </DropdownMenuItem>
-                          ))}
-                        </DropdownMenuContent>
-                      </DropdownMenu>
+                        )}
+                        {(o.status === "processing" || o.status === "shipped") && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-7 gap-1 px-2.5 text-xs"
+                            disabled={busyId === o.id}
+                            onClick={() => void updateStatus(o.id, "delivered")}
+                          >
+                            <Truck className="h-3.5 w-3.5" /> Mark Delivered
+                          </Button>
+                        )}
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" size="icon-sm" aria-label="Change status">
+                              <ChevronDown className="h-4 w-4" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            {ORDER_STATUSES.map((s) => (
+                              <DropdownMenuItem key={s} onClick={() => void updateStatus(o.id, s)} className="capitalize">
+                                {s === "processing" ? "Accepted" : s}
+                              </DropdownMenuItem>
+                            ))}
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </div>
                     </TableCell>
                   </TableRow>
                 );

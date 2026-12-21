@@ -197,8 +197,8 @@ export const createCustomerOrder = createServerFn({ method: "POST" })
         items: verifiedItems,
       };
 
-      // 4. Insert Order
-      const initialStatus = data.paymentStatus === "paid" ? "processing" : "pending";
+      // 4. Insert Order (always starts as pending so admin explicitly accepts it)
+      const initialStatus = "pending";
       const { data: orderRow, error: orderErr } = await supabase
         .from("orders")
         .insert({
@@ -346,4 +346,44 @@ export const listCustomerOrders = createServerFn({ method: "POST" })
       console.error("[listCustomerOrders] Error:", err);
       return [];
     }
+  });
+
+export const confirmOrderReceived = createServerFn({ method: "POST" })
+  .validator((data: { orderId: string; userId: string }) => data)
+  .handler(async ({ data: { orderId, userId } }) => {
+    const supabase = getAdminClient();
+    const db = supabase as any;
+
+    const { data: order, error: fetchErr } = await db
+      .from("orders")
+      .select("id, user_id, status, shipping_address")
+      .eq("id", orderId)
+      .single();
+
+    if (fetchErr || !order) {
+      throw new Error("Order not found");
+    }
+    if (order.user_id !== userId) {
+      throw new Error("Unauthorized to confirm this order");
+    }
+    if (order.status !== "delivered") {
+      throw new Error("Only delivered orders can be marked as received");
+    }
+
+    const receivedAt = new Date().toISOString();
+    const nextAddr = {
+      ...(order.shipping_address && typeof order.shipping_address === "object"
+        ? order.shipping_address
+        : {}),
+      customerReceived: true,
+      customerReceivedAt: receivedAt,
+    };
+
+    const { error: updateErr } = await db
+      .from("orders")
+      .update({ shipping_address: nextAddr, updated_at: receivedAt })
+      .eq("id", orderId);
+
+    if (updateErr) throw new Error(updateErr.message);
+    return { ok: true, customerReceivedAt: receivedAt };
   });

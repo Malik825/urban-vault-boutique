@@ -532,6 +532,88 @@ export async function sendOrderEmails(payload: OrderEmailPayload): Promise<{
 }
 
 /**
+ * Send order status update email to customer (when admin accepts or marks delivered)
+ */
+export async function sendOrderStatusEmail(payload: {
+  orderNumber: string;
+  customerName: string;
+  email: string;
+  status: "accepted" | "delivered";
+  deliveryMethod?: "delivery" | "pickup";
+}) {
+  const resendApiKey =
+    process.env["RESEND_API_KEY"] || import.meta.env["RESEND_API_KEY"];
+  const fromEmail =
+    process.env["RESEND_FROM_EMAIL"] ||
+    import.meta.env["RESEND_FROM_EMAIL"] ||
+    "Urban Vault <orders@urbanvaultgh.store>";
+
+  if (!resendApiKey || !payload.email || payload.email === "orders@urbanvaultgh.com") {
+    return { sent: false };
+  }
+
+  const isAccepted = payload.status === "accepted";
+  const subject = isAccepted
+    ? `Order Accepted — ${payload.orderNumber} | ${STORE.name}`
+    : `Order Delivered — Confirm Receipt (${payload.orderNumber}) | ${STORE.name}`;
+
+  const headline = isAccepted ? "Your order has been accepted" : "Your order has been delivered";
+  const bodyText = isAccepted
+    ? `Hi ${payload.customerName}, our team has accepted your order <strong>${payload.orderNumber}</strong> and is now preparing it for ${payload.deliveryMethod === "pickup" ? "showroom pickup" : "dispatch"}.`
+    : `Hi ${payload.customerName}, your order <strong>${payload.orderNumber}</strong> has been marked as delivered. Please sign in to your account and click <strong>Order Received</strong> to confirm delivery.`;
+
+  const ctaLabel = isAccepted ? "Track your order" : "Confirm order received";
+  const ctaUrl = `${STORE.siteUrl}/account`;
+
+  const html = `<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body style="margin:0;padding:24px 12px;background:#050507;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#e4e4e7;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" style="max-width:560px;background:#0c0c0e;border:1px solid #1f1f23;border-radius:16px;overflow:hidden;text-align:left;" cellspacing="0" cellpadding="0">
+          <tr>
+            <td style="background:#000;padding:24px 32px;border-bottom:1px solid #1f1f23;">
+              <div style="font-size:16px;font-weight:900;letter-spacing:0.15em;text-transform:uppercase;color:#fff;">URBAN VAULT</div>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:32px;">
+              <h1 style="margin:0 0 12px;font-size:20px;font-weight:800;color:#fff;">${headline}</h1>
+              <p style="margin:0 0 24px;font-size:14px;line-height:1.6;color:#d4d4d8;">${bodyText}</p>
+              <a href="${ctaUrl}" style="display:inline-block;background:#f43f5e;color:#fff;text-decoration:none;font-weight:700;font-size:13px;padding:12px 22px;border-radius:10px;">${ctaLabel}</a>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+
+  try {
+    const res = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${resendApiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        from: fromEmail,
+        to: payload.email,
+        subject,
+        html,
+      }),
+    });
+    return { sent: res.ok };
+  } catch (err) {
+    console.error("[sendOrderStatusEmail] Error:", err);
+    return { sent: false };
+  }
+}
+
+/**
  * Server function to send a live test email from dashboard/settings
  */
 export const serverSendTestEmail = createServerFn({ method: "POST" })

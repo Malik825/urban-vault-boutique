@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { mapProduct, type ProductRow } from "@/lib/catalog";
+import { sendOrderStatusEmail } from "@/lib/email";
 
 
 export function getAdminClient() {
@@ -167,44 +168,70 @@ export const adminUpdateOrderStatus = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     try {
       const supabase = getAdminClient();
-      
-      // If marking as delivered, process referral reward
-      // Uses untyped cast until migration is applied and types are regenerated
-      if (data.status === "delivered") {
-        const db = supabase as any;
-        const { data: order } = await db
-          .from("orders")
-          .select("total, referred_by, status")
-          .eq("id", data.id)
-          .single();
-          
-        // Only reward if it wasn't already delivered and has a referrer
-        if (order && order.status !== "delivered" && order.referred_by) {
-          const rewardAmount = Math.floor((order.total || 0) * 0.05); // 5% = store credit reward
+      const db = supabase as any;
 
-          if (rewardAmount > 0) {
-            const { data: referrer } = await db
+      const { data: order } = await db
+        .from("orders")
+        .select("total, referred_by, status, shipping_address")
+        .eq("id", data.id)
+        .single();
+
+      // If marking as delivered, process referral reward
+      if (data.status === "delivered" && order && order.status !== "delivered" && order.referred_by) {
+        const rewardAmount = Math.floor((order.total || 0) * 0.05);
+        if (rewardAmount > 0) {
+          const { data: referrer } = await db
+            .from("profiles")
+            .select("store_credit")
+            .eq("id", order.referred_by)
+            .single();
+
+          if (referrer) {
+            await db
               .from("profiles")
-              .select("store_credit")
-              .eq("id", order.referred_by)
-              .single();
-              
-            if (referrer) {
-              await db
-                .from("profiles")
-                .update({ store_credit: (referrer.store_credit || 0) + rewardAmount })
-                .eq("id", order.referred_by);
-            }
+              .update({ store_credit: (referrer.store_credit || 0) + rewardAmount })
+              .eq("id", order.referred_by);
           }
         }
       }
 
-      const db2 = supabase as any;
-      const { error } = await db2
+      const now = new Date().toISOString();
+      const addr =
+        order?.shipping_address && typeof order.shipping_address === "object"
+          ? { ...order.shipping_address }
+          : {};
+
+      if (data.status === "processing" && !addr.acceptedAt) {
+        addr.acceptedAt = now;
+      }
+      if (data.status === "delivered" && !addr.deliveredAt) {
+        addr.deliveredAt = now;
+      }
+
+      const { error } = await db
         .from("orders")
-        .update({ status: data.status, updated_at: new Date().toISOString() })
+        .update({
+          status: data.status,
+          shipping_address: addr,
+          updated_at: now,
+        })
         .eq("id", data.id);
       if (error) throw new Error(error.message);
+
+      // Notify customer via email when accepted or delivered
+      if (
+        (data.status === "processing" || data.status === "delivered") &&
+        order?.status !== data.status &&
+        addr?.email
+      ) {
+        void sendOrderStatusEmail({
+          orderNumber: addr.orderNumber || `#${String(data.id).slice(0, 8).toUpperCase()}`,
+          customerName: addr.customerName || "Customer",
+          email: addr.email,
+          status: data.status === "processing" ? "accepted" : "delivered",
+          deliveryMethod: addr.deliveryMethod,
+        }).catch(() => {});
+      }
     } catch (err: any) {
       throw err;
     }

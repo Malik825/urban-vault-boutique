@@ -39,7 +39,7 @@ export const Route = createFileRoute("/_authenticated/account")({
   component: AccountPage,
 });
 
-import { listCustomerOrders } from "@/lib/order.functions";
+import { confirmOrderReceived, listCustomerOrders } from "@/lib/order.functions";
 
 const STATUS_COLORS: Record<string, string> = {
   pending: "bg-amber-100 text-amber-900 border-amber-300 dark:bg-amber-950 dark:text-amber-200 dark:border-amber-800",
@@ -49,7 +49,15 @@ const STATUS_COLORS: Record<string, string> = {
   cancelled: "bg-rose-100 text-rose-900 border-rose-300 dark:bg-rose-950 dark:text-rose-200 dark:border-rose-800",
 };
 
-function OrderStatusStepper({ status, deliveryMethod }: { status: string; deliveryMethod?: string }) {
+function OrderStatusStepper({
+  status,
+  deliveryMethod,
+  customerReceived,
+}: {
+  status: string;
+  deliveryMethod?: string;
+  customerReceived?: boolean;
+}) {
   if (status === "cancelled") {
     return (
       <div className="px-5 py-2.5 bg-rose-500/10 text-rose-600 dark:text-rose-400 text-xs font-semibold flex items-center gap-1.5 border-b border-border">
@@ -59,13 +67,17 @@ function OrderStatusStepper({ status, deliveryMethod }: { status: string; delive
   }
 
   const steps = [
-    { key: "pending", label: "Confirmed" },
-    { key: "processing", label: "Packed" },
-    { key: "shipped", label: deliveryMethod === "pickup" ? "Ready for Pickup" : "In Transit" },
+    { key: "pending", label: "Order received" },
+    { key: "processing", label: "Accepted" },
+    { key: "shipped", label: deliveryMethod === "pickup" ? "Ready for pickup" : "In transit" },
     { key: "delivered", label: deliveryMethod === "pickup" ? "Collected" : "Delivered" },
+    { key: "received", label: "Received" },
   ];
 
-  const orderStatusIndex = steps.findIndex((s) => s.key === status);
+  const orderStatusIndex =
+    status === "delivered" && customerReceived
+      ? 4
+      : steps.findIndex((s) => s.key === status);
   const currentIndex = orderStatusIndex >= 0 ? orderStatusIndex : 0;
 
   return (
@@ -126,6 +138,34 @@ function AccountPage() {
   const { items: cartItems, count: cartCount } = useCart();
   const [orders, setOrders] = useState<any[]>([]);
   const [loadingOrders, setLoadingOrders] = useState(true);
+  const [confirmingOrderId, setConfirmingOrderId] = useState<string | null>(null);
+
+  async function handleConfirmReceived(orderId: string) {
+    if (!user?.id) return;
+    setConfirmingOrderId(orderId);
+    try {
+      const res = await confirmOrderReceived({ data: { orderId, userId: user.id } });
+      setOrders((prev) =>
+        prev.map((o) =>
+          o.id === orderId
+            ? {
+                ...o,
+                shipping_address: {
+                  ...(o.shipping_address || {}),
+                  customerReceived: true,
+                  customerReceivedAt: res.customerReceivedAt,
+                },
+              }
+            : o,
+        ),
+      );
+      toast.success("Thanks! Order marked as received.");
+    } catch (err: any) {
+      toast.error(err?.message || "Could not confirm order receipt");
+    } finally {
+      setConfirmingOrderId(null);
+    }
+  }
 
   // Style & Fit Customization state
   const [selectedStyles, setSelectedStyles] = useState<string[]>(["streetwear", "sneakers"]);
@@ -526,11 +566,19 @@ function AccountPage() {
                           {orderNumber}
                         </p>
                         <span
-                          className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold capitalize ${
-                            STATUS_COLORS[order.status] ?? "bg-surface-muted text-muted-foreground"
+                          className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
+                            order.status === "delivered" && order.shipping_address?.customerReceived
+                              ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+                              : STATUS_COLORS[order.status] ?? "bg-surface-muted text-muted-foreground"
                           }`}
                         >
-                          {order.status}
+                          {order.status === "delivered" && order.shipping_address?.customerReceived
+                            ? "Received"
+                            : order.status === "processing"
+                              ? "Accepted"
+                              : order.status === "pending"
+                                ? "Order received"
+                                : order.status}
                         </span>
                       </div>
                       <p className="text-xs text-muted-foreground">
@@ -546,6 +594,7 @@ function AccountPage() {
                     <OrderStatusStepper
                       status={order.status}
                       deliveryMethod={order.shipping_address?.deliveryMethod}
+                      customerReceived={Boolean(order.shipping_address?.customerReceived)}
                     />
 
                     {/* Order items */}
@@ -567,7 +616,7 @@ function AccountPage() {
                     </div>
 
                     {/* Order footer */}
-                    <div className="flex items-center justify-between gap-4 border-t border-border px-5 py-3 bg-surface-muted/30">
+                    <div className="flex flex-wrap items-center justify-between gap-4 border-t border-border px-5 py-3 bg-surface-muted/30">
                       <div>
                         {order.shipping_address?.deliveryMethod && (
                           <p className="text-xs text-muted-foreground">
@@ -587,11 +636,28 @@ function AccountPage() {
                           </p>
                         )}
                       </div>
-                      <div className="text-right">
-                        <p className="text-xs text-muted-foreground">Order total</p>
-                        <p className="font-display text-base font-extrabold">
-                          {formatPrice(order.total)}
-                        </p>
+                      <div className="flex items-center gap-4">
+                        {order.status === "delivered" && !order.shipping_address?.customerReceived && (
+                          <Button
+                            size="sm"
+                            disabled={confirmingOrderId === order.id}
+                            onClick={() => void handleConfirmReceived(order.id)}
+                            className="h-8 text-xs font-semibold"
+                          >
+                            {confirmingOrderId === order.id ? "Confirming..." : "Order Received"}
+                          </Button>
+                        )}
+                        {order.status === "delivered" && order.shipping_address?.customerReceived && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 px-2.5 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                            ✓ Confirmed received
+                          </span>
+                        )}
+                        <div className="text-right">
+                          <p className="text-xs text-muted-foreground">Order total</p>
+                          <p className="font-display text-base font-extrabold">
+                            {formatPrice(order.total)}
+                          </p>
+                        </div>
                       </div>
                     </div>
                   </div>
