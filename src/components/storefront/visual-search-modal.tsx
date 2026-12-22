@@ -45,12 +45,62 @@ interface VisualSearchModalProps {
 }
 
 const SAMPLE_INSPIRATIONS = [
-  { label: "Oversized Vintage Tee", hint: "Tops & Shirts", icon: "👕" },
-  { label: "Retro Chunky Dunks", hint: "Footwear & Sneakers", icon: "👟" },
-  { label: "Cuban Linen Shirt", hint: "Tops & Shirts", icon: "👔" },
-  { label: "Utility Cargo Pants", hint: "Bottoms & Shorts", icon: "👖" },
-  { label: "Streetwear Hoodie", hint: "Luxury Hoodies & Sweats", icon: "🧥" },
+  { label: "Oversized Tees & Shirts", hint: "Tops & Shirts", icon: "👕" },
+  { label: "Sneakers & Kicks", hint: "Sneakers", icon: "👟" },
+  { label: "Bags & Backpacks", hint: "Bags & Backpacks", icon: "🎒" },
+  { label: "Jeans & Bottoms", hint: "Bottoms, Jeans & Skirts", icon: "👖" },
+  { label: "Watches & Jewelry", hint: "Jewelry & Timepieces", icon: "⌚" },
+  { label: "Ladies Heels", hint: "Ladies Heels", icon: "👠" },
 ];
+
+/** Resize & compress any photo to <=800px JPEG (~50-120KB) so mobile camera shots never hit serverless payload limits. */
+function compressImageFile(file: File, maxDimension = 800, quality = 0.78): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const objectUrl = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      try {
+        let { width, height } = img;
+        if (width > maxDimension || height > maxDimension) {
+          if (width >= height) {
+            height = Math.round((height * maxDimension) / width);
+            width = maxDimension;
+          } else {
+            width = Math.round((width * maxDimension) / height);
+            height = maxDimension;
+          }
+        }
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, width);
+        canvas.height = Math.max(1, height);
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          URL.revokeObjectURL(objectUrl);
+          reject(new Error("Canvas unavailable"));
+          return;
+        }
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        const dataUrl = canvas.toDataURL("image/jpeg", quality);
+        URL.revokeObjectURL(objectUrl);
+        resolve(dataUrl);
+      } catch (err) {
+        URL.revokeObjectURL(objectUrl);
+        reject(err);
+      }
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      // Fallback to raw FileReader
+      const reader = new FileReader();
+      reader.onload = (e) => resolve((e.target?.result as string) || "");
+      reader.onerror = () => reject(new Error("Failed to read image"));
+      reader.readAsDataURL(file);
+    };
+    img.src = objectUrl;
+  });
+}
 
 export function VisualSearchModal({ open, onOpenChange }: VisualSearchModalProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -59,10 +109,14 @@ export function VisualSearchModal({ open, onOpenChange }: VisualSearchModalProps
 
   const [activeTab, setActiveTab] = useState<"search" | "sourcing">("search");
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
+  const [selectedFileName, setSelectedFileName] = useState<string | undefined>(undefined);
   const [isScanning, setIsScanning] = useState(false);
   const [scanStep, setScanStep] = useState("");
+  const [scanError, setScanError] = useState<string | null>(null);
   const [matches, setMatches] = useState<VisualMatchResult[]>([]);
   const [analysis, setAnalysis] = useState<VisualAnalysis | null>(null);
+  const [availableCategories, setAvailableCategories] = useState<string[]>([]);
+  const [activeCategoryHint, setActiveCategoryHint] = useState<string | undefined>(undefined);
 
   // Sourcing form state
   const [customerName, setCustomerName] = useState("");
@@ -74,32 +128,38 @@ export function VisualSearchModal({ open, onOpenChange }: VisualSearchModalProps
 
   function resetState() {
     setSelectedImage(null);
+    setSelectedFileName(undefined);
     setIsScanning(false);
     setScanStep("");
+    setScanError(null);
     setMatches([]);
     setAnalysis(null);
+    setActiveCategoryHint(undefined);
     setActiveTab("search");
     if (fileInputRef.current) fileInputRef.current.value = "";
     if (cameraInputRef.current) cameraInputRef.current.value = "";
   }
 
-  function handleFileSelect(file: File) {
+  async function handleFileSelect(file: File) {
     if (!file.type.startsWith("image/")) {
       toast.error("Please upload an image file (JPG, PNG, or WebP)");
       return;
     }
-    if (file.size > 10 * 1024 * 1024) {
-      toast.error("Image file is too large (max 10 MB)");
+    if (file.size > 15 * 1024 * 1024) {
+      toast.error("Image file is too large (max 15 MB)");
       return;
     }
 
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      const base64 = (e.target?.result as string) || "";
-      setSelectedImage(base64);
-      triggerScan(base64);
-    };
-    reader.readAsDataURL(file);
+    try {
+      const compressedBase64 = await compressImageFile(file);
+      setSelectedImage(compressedBase64);
+      setSelectedFileName(file.name);
+      setActiveCategoryHint(undefined);
+      await triggerScan(compressedBase64, undefined, file.name);
+    } catch (err: any) {
+      console.error("[VisualSearch] Compression error:", err);
+      toast.error("Could not read this image. Please try another photo.");
+    }
   }
 
 function extractDominantColorsFromImage(base64: string): Promise<string[]> {
@@ -175,14 +235,15 @@ function extractDominantColorsFromImage(base64: string): Promise<string[]> {
   });
 }
 
-  async function triggerScan(base64: string, hintCategory?: string) {
+  async function triggerScan(base64: string, hintCategory?: string, fileName?: string) {
     setIsScanning(true);
+    setScanError(null);
     setMatches([]);
     setAnalysis(null);
 
     setScanStep("Analyzing garment silhouette & cut…");
-    const t1 = setTimeout(() => setScanStep("Detecting color palette & style markers…"), 600);
-    const t2 = setTimeout(() => setScanStep("Searching Urban Vault boutique catalogue…"), 1200);
+    const t1 = setTimeout(() => setScanStep("Detecting color palette & style markers…"), 500);
+    const t2 = setTimeout(() => setScanStep("Searching Urban Vault boutique catalogue…"), 1000);
 
     try {
       const extractedColors = await extractDominantColorsFromImage(base64);
@@ -191,12 +252,16 @@ function extractDominantColorsFromImage(base64: string): Promise<string[]> {
         data: {
           imageBase64: base64,
           hintCategory,
+          fileName: fileName ?? selectedFileName,
           clientDetectedColors: extractedColors,
         },
       });
 
       setMatches(res.matches);
       setAnalysis(res.analysis);
+      if (Array.isArray(res.availableCategories) && res.availableCategories.length > 0) {
+        setAvailableCategories(res.availableCategories);
+      }
       toast.success(
         res.matches.length > 0
           ? `Found ${res.matches.length} matching boutique items!`
@@ -204,7 +269,9 @@ function extractDominantColorsFromImage(base64: string): Promise<string[]> {
       );
     } catch (err: any) {
       console.error("[VisualSearch] Error:", err);
-      toast.error(err?.message || "Failed to search catalogue with photo.");
+      const message = err?.message || "Failed to search catalogue with photo.";
+      setScanError(message);
+      toast.error(message);
     } finally {
       clearTimeout(t1);
       clearTimeout(t2);
@@ -218,7 +285,9 @@ function extractDominantColorsFromImage(base64: string): Promise<string[]> {
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400"><rect width="100%" height="100%" fill="#18181b"/><text x="50%" y="45%" font-family="sans-serif" font-size="20" fill="#f43f5e" text-anchor="middle" font-weight="bold">${hint}</text><text x="50%" y="55%" font-family="sans-serif" font-size="13" fill="#a1a1aa" text-anchor="middle">Urban Vault Visual Inspiration</text></svg>`;
     const base64 = `data:image/svg+xml;base64,${btoa(svg)}`;
     setSelectedImage(base64);
-    triggerScan(base64, hint);
+    setSelectedFileName(undefined);
+    setActiveCategoryHint(hint);
+    void triggerScan(base64, hint);
   }
 
   async function handleSourcingSubmit(e: React.FormEvent) {
@@ -479,6 +548,57 @@ function extractDominantColorsFromImage(base64: string): Promise<string[]> {
                         <span>{sample.label}</span>
                       </button>
                     ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Error State with Retry */}
+              {scanError && !isScanning && selectedImage && (
+                <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3.5 flex flex-col sm:flex-row items-center justify-between gap-3">
+                  <p className="text-xs text-rose-600 dark:text-rose-400 font-medium">
+                    {scanError}
+                  </p>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-7 text-xs rounded-full shrink-0"
+                    onClick={() => void triggerScan(selectedImage, activeCategoryHint, selectedFileName)}
+                  >
+                    Try Again
+                  </Button>
+                </div>
+              )}
+
+              {/* Quick Category Refinement Pills */}
+              {selectedImage && !isScanning && availableCategories.length > 0 && (
+                <div className="space-y-1.5">
+                  <p className="text-[11px] font-medium text-muted-foreground">
+                    Refine by category:
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {availableCategories.slice(0, 8).map((cat) => {
+                      const isActive =
+                        (activeCategoryHint || analysis?.detectedCategory)?.toLowerCase() ===
+                        cat.toLowerCase();
+                      return (
+                        <button
+                          key={cat}
+                          type="button"
+                          onClick={() => {
+                            setActiveCategoryHint(cat);
+                            void triggerScan(selectedImage, cat, selectedFileName);
+                          }}
+                          className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                            isActive
+                              ? "border-primary bg-primary text-primary-foreground"
+                              : "border-border/80 bg-muted/40 text-foreground hover:border-primary/40 hover:bg-muted"
+                          }`}
+                        >
+                          {cat}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
               )}
