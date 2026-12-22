@@ -100,8 +100,54 @@ function Landing() {
   const [isPaused, setIsPaused] = useState(false);
   const [touchStart, setTouchStart] = useState<number | null>(null);
   const [activeCategoryTab, setActiveCategoryTab] = useState<string>("All");
+  const [showAllCategories, setShowAllCategories] = useState(false);
   const [categoryOverrides, setCategoryOverrides] = useState<Record<string, string>>({});
   const { categories: dynamicCategories } = useDynamicCategories();
+
+  // Build refined homepage categories: exact product counts, real product photos, no empty categories
+  const showcaseCategories = (() => {
+    const byKey = new Map<string, { id: string; name: string; image: string; count: number }>();
+
+    // Seed from live products first so every active category has exact count + real product photo
+    for (const p of products) {
+      const name = (p.category || "").trim();
+      if (!name) continue;
+      const key = name.toLowerCase();
+      const firstImg = p.images?.[0] || "";
+      const existing = byKey.get(key);
+      if (existing) {
+        existing.count += 1;
+        if (!existing.image && firstImg) existing.image = firstImg;
+      } else {
+        byKey.set(key, {
+          id: key.replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""),
+          name,
+          image: firstImg,
+          count: 1,
+        });
+      }
+    }
+
+    // Apply any explicit admin category overrides / custom non-placeholder images
+    for (const cat of dynamicCategories) {
+      const key = (cat.name || "").trim().toLowerCase();
+      const entry = byKey.get(key);
+      if (!entry) continue;
+      entry.id = cat.id || entry.id;
+      const override = cat.id ? categoryOverrides[cat.id] : undefined;
+      if (override) {
+        entry.image = override;
+      } else if (
+        cat.image &&
+        !cat.image.includes("photo-1441986300917") &&
+        !entry.image
+      ) {
+        entry.image = cat.image;
+      }
+    }
+
+    return Array.from(byKey.values()).sort((a, b) => b.count - a.count);
+  })();
 
   useEffect(() => {
     try {
@@ -474,62 +520,76 @@ function Landing() {
       </section>
 
       {/* ── 2. Category Showcase ─────────────────────────────── */}
-      <section className="py-8 sm:py-12 px-3 sm:px-6">
-        <div className="mx-auto max-w-7xl">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6 sm:mb-8">
-            <div>
-              <p className="text-xs font-bold uppercase tracking-wider text-primary">Browse Collections</p>
-              <h2 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight mt-1">
-                Shop By Category
-              </h2>
-            </div>
-            <Link
-              to="/products"
-              search={{}}
-              className="text-xs sm:text-sm font-semibold text-primary hover:underline inline-flex items-center gap-1 self-start sm:self-auto"
-            >
-              View Full Catalogue <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-          </div>
-
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
-          {dynamicCategories.map((cat) => {
-              const realCount = products.filter((p) => {
-                const pc = (p.category ?? "").toLowerCase();
-                const cc = cat.name.toLowerCase();
-                return pc.includes(cc) || cc.includes(pc);
-              }).length;
-              return (
+      {showcaseCategories.length > 0 && (
+        <section className="py-10 sm:py-14 px-3 sm:px-6">
+          <div className="mx-auto max-w-7xl">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6 sm:mb-8">
+              <div>
+                <h2 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight">
+                  Shop by category
+                </h2>
+                <p className="text-xs sm:text-sm text-muted-foreground mt-1">
+                  {showcaseCategories.length} active collections in stock
+                </p>
+              </div>
               <Link
-                key={cat.name}
                 to="/products"
-                search={{ category: cat.name } as never}
-                className="group relative overflow-hidden rounded-2xl border border-border bg-card shadow-xs transition-all duration-200 hover:-translate-y-1 hover:border-primary/50 hover:shadow-card"
+                search={{}}
+                className="text-xs sm:text-sm font-semibold text-primary hover:underline inline-flex items-center gap-1 self-start sm:self-auto"
               >
-                <div className="aspect-[4/4] overflow-hidden bg-surface-muted">
-                  <img
-                    src={optimizeImageUrl((cat.id && categoryOverrides[cat.id]) || cat.image, 400, 75)}
-                    alt={cat.name}
-                    loading="lazy"
-                    width={400}
-                    height={400}
-                    className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                  />
-                </div>
-                <div className="p-3 text-center">
-                  <h3 className="font-display text-sm font-bold text-foreground group-hover:text-primary transition-colors">
-                    {cat.name}
-                  </h3>
-                  <p className="text-[11px] text-muted-foreground mt-0.5">
-                    {realCount > 0 ? `${realCount} Items` : "Explore"}
-                  </p>
-                </div>
+                View full catalogue <ArrowRight className="h-3.5 w-3.5" />
               </Link>
-            );
-          })}
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5">
+              {(showAllCategories ? showcaseCategories : showcaseCategories.slice(0, 8)).map((cat) => (
+                <Link
+                  key={cat.name}
+                  to="/products"
+                  search={{ category: cat.name } as never}
+                  className="group relative overflow-hidden rounded-2xl border border-border bg-card shadow-xs transition-all duration-300 hover:-translate-y-1 hover:border-primary/50 hover:shadow-card"
+                >
+                  <div className="relative aspect-[4/5] overflow-hidden bg-surface-muted">
+                    <img
+                      src={optimizeImageUrl(cat.image || STORE.logoUrl || "/urban-vault-logo.webp", 520, 80)}
+                      alt={cat.name}
+                      loading="lazy"
+                      width={400}
+                      height={500}
+                      className="h-full w-full object-cover object-center transition-transform duration-500 group-hover:scale-105"
+                    />
+                    <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/85 via-black/40 to-transparent" />
+                    <div className="absolute inset-x-0 bottom-0 p-3.5 sm:p-4 text-left">
+                      <h3 className="font-display text-sm sm:text-base font-bold text-white leading-tight group-hover:text-primary transition-colors">
+                        {cat.name}
+                      </h3>
+                      <p className="text-[11px] font-medium text-white/75 mt-0.5">
+                        {cat.count} {cat.count === 1 ? "item" : "items"}
+                      </p>
+                    </div>
+                  </div>
+                </Link>
+              ))}
+            </div>
+
+            {showcaseCategories.length > 8 && (
+              <div className="mt-6 flex justify-center">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setShowAllCategories((prev) => !prev)}
+                  className="rounded-full px-6 text-xs font-semibold"
+                >
+                  {showAllCategories
+                    ? "Show fewer categories"
+                    : `View all ${showcaseCategories.length} categories`}
+                </Button>
+              </div>
+            )}
           </div>
-        </div>
-      </section>
+        </section>
+      )}
 
       {/* ── 3. Trending Now Section ───────────────────────────── */}
       <section className="py-8 sm:py-14 px-3 sm:px-6 bg-surface-muted/30 border-y border-border/50">
