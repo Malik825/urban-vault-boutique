@@ -33,6 +33,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { ProductCard } from "@/components/storefront/product-card";
+import { ProductImageMagnifier } from "@/components/storefront/product-image-magnifier";
 import { SiteFooter } from "@/components/storefront/site-footer";
 import { SiteHeader } from "@/components/storefront/site-header";
 import { Reveal } from "@/components/reveal";
@@ -164,41 +165,13 @@ function ProductDetail() {
         </nav>
 
         <div className="mt-6 grid gap-10 lg:grid-cols-[1.15fr_1fr]">
-          {/* Gallery */}
-          <div className="animate-fade-in">
-            <div className="overflow-hidden rounded-3xl border border-border bg-surface-muted max-h-[440px] sm:max-h-[480px] flex items-center justify-center">
-              <img
-                src={optimizeImageUrl(product.images[active], 800, 80)}
-                alt={product.name}
-                width={800}
-                height={800}
-                fetchPriority="high"
-                decoding="sync"
-                className="w-full h-full max-h-[440px] sm:max-h-[480px] object-cover object-center"
-              />
-            </div>
-            <div className="mt-3 flex gap-3">
-              {product.images.map((im: string, i: number) => (
-                <button
-                  key={i}
-                  onClick={() => setActive(i)}
-                  aria-label={`View image ${i + 1}`}
-                  className={`overflow-hidden rounded-xl border-2 transition-colors ${
-                    active === i ? "border-primary" : "border-border hover:border-primary/40"
-                  }`}
-                >
-                  <img
-                    src={optimizeImageUrl(im, 160, 75)}
-                    alt=""
-                    loading="lazy"
-                    width={80}
-                    height={80}
-                    className="h-20 w-20 object-cover"
-                  />
-                </button>
-              ))}
-            </div>
-          </div>
+          {/* Gallery with Hover Magnifier & Fullscreen Zoom */}
+          <ProductImageMagnifier
+            images={product.images}
+            activeIndex={active}
+            onSelectIndex={setActive}
+            alt={product.name}
+          />
 
           {/* Purchase panel */}
           <Reveal>
